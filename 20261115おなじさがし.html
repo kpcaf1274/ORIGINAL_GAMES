@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2a6fb5">
+<title>おなじさがし（N-Back）</title>
+<style>
+  :root{
+    --bg:#2a6fb5; --bg2:#7fd3f0;
+    --panel:#f8f8f0; --ink:#20303a;
+    --line:#20303a;
+    --accent:#ffcb05; --accent2:#3b5ba7;
+    --red:#e3350d; --green:#3ba55d; --gray:#8a9aa5;
+    --tap:64px;
+    --safe-b:env(safe-area-inset-bottom, 0px);
+    --safe-t:env(safe-area-inset-top, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    color:var(--ink);
+    overflow:hidden; overscroll-behavior:none;
+    -webkit-user-select:none; user-select:none;
+    -webkit-text-size-adjust:100%; touch-action:manipulation;
+  }
+  ruby rt{font-size:.42em; letter-spacing:0; color:inherit; opacity:.85;}
+  #app{height:100vh; height:100dvh; display:flex; flex-direction:column;
+       max-width:820px; margin:0 auto; padding-top:var(--safe-t);}
+  .screen{flex:1; min-height:0; display:flex; flex-direction:column;}
+  .screen.hidden{display:none;}
+  .scroll{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 12px 4px;}
+  .bar{flex:none; padding:8px 12px calc(8px + var(--safe-b));}
+
+  .panel{background:var(--panel); border:4px solid var(--line); border-radius:16px;
+         box-shadow:0 5px 0 rgba(0,0,0,.3), inset 0 0 0 3px #fff; padding:14px; margin-bottom:12px;}
+  h1{font-size:clamp(22px,6.5vw,32px); margin:0 0 10px; text-align:center;}
+  h1 .sub{display:block;font-size:12px;font-weight:normal;color:#5b6e7a;margin-top:5px;}
+  h2{font-size:clamp(17px,5vw,21px);margin:0 0 12px;border-bottom:3px solid var(--accent);padding-bottom:6px;}
+  .q{font-size:16px; font-weight:bold; margin:18px 0 8px; display:flex; align-items:center; gap:8px;}
+  .q:first-of-type{margin-top:2px;}
+  .q .n{background:var(--accent2);color:#fff;border-radius:999px;width:28px;height:28px;flex:none;
+        display:flex;align-items:center;justify-content:center;font-size:15px;}
+  p.note{font-size:12px;color:#5b6e7a;line-height:1.8;margin:8px 0 0;}
+
+  .btn{font-family:inherit; font-size:17px; font-weight:bold; min-height:var(--tap);
+       padding:12px 18px; border-radius:14px; border:3px solid var(--line); background:#fff; color:var(--ink);
+       cursor:pointer; box-shadow:0 4px 0 var(--line); transition:transform .05s, box-shadow .05s;}
+  .btn:active{transform:translateY(3px); box-shadow:0 1px 0 var(--line);}
+  .btn.primary{background:var(--accent);}
+  .btn.blue{background:var(--accent2); color:#fff;}
+  .btn.big{font-size:20px; min-height:84px; width:100%; margin:7px 0;}
+  .btn.ghost{background:transparent;box-shadow:none;border-width:2px;min-height:46px;font-size:13px;padding:8px 14px;}
+
+  .row{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  .row.grow > *{flex:1 1 auto;}
+
+  .chip{display:inline-flex; align-items:center; justify-content:center; gap:6px;
+        border:3px solid var(--line); border-radius:999px; padding:0 14px; min-height:52px;
+        font-size:15px; font-weight:bold; background:#fff; cursor:pointer; box-shadow:0 3px 0 var(--line);}
+  .chip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line);}
+  .chip.on{background:var(--accent);}
+  .chip input{display:none;}
+  .chip.wide{width:100%; border-radius:14px; justify-content:flex-start; text-align:left;
+             padding:10px 16px; min-height:60px; line-height:1.45;}
+  .chip.wide small{display:block;font-weight:normal;font-size:11px;color:#5b6e7a;}
+  .chip.wide.on small{color:#6b5a06;}
+  .chip .ic{font-size:22px;}
+
+  .stepper{display:flex;align-items:center;gap:12px;justify-content:center;}
+  .stepper .val{font-size:28px;font-weight:bold;min-width:130px;text-align:center;}
+  .stepper button{width:58px;height:58px;font-size:26px;font-weight:bold;line-height:1;font-family:inherit;
+    border:3px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 3px 0 var(--line);}
+  .stepper button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line);}
+  input[type=range]{width:100%;height:38px;accent-color:var(--accent2);}
+
+  .topbar{flex:none; display:flex; align-items:center; gap:8px; padding:8px 12px 0;}
+  .topbar .spacer{flex:1;}
+  .iconbtn{font-family:inherit; font-size:14px; font-weight:bold; border:3px solid var(--line);
+           background:rgba(255,255,255,.92); border-radius:12px; min-height:48px; min-width:56px; padding:6px 12px;
+           box-shadow:0 3px 0 var(--line); cursor:pointer;}
+  .iconbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line);}
+
+  .hud{display:flex; gap:6px; justify-content:space-between; align-items:center;
+       font-size:13px; font-weight:bold; padding:8px 12px 0; flex-wrap:wrap;}
+  .hud span{background:rgba(255,255,255,.92);border:2px solid var(--line);border-radius:8px;
+            padding:6px 10px; white-space:nowrap; font-variant-numeric:tabular-nums;}
+
+  /* ====== N-Back ====== */
+  #gridWrap{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:10px;}
+  #grid{display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:7px;}
+  .cell{border:3px solid #7c8f9b; border-radius:14px; background:#eef4f7;
+        display:flex; align-items:center; justify-content:center; overflow:hidden;}
+  .cell.active{border-color:var(--accent2); background:#dcecff;}
+  .cell img,.cell svg{width:84%; height:84%; object-fit:contain; image-rendering:pixelated; animation:pop .16s ease-out;}
+  .cell .fallback{font-size:min(9vw,44px); animation:pop .16s ease-out;}
+  @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+
+  #bigmsg{flex:1; display:flex; align-items:center; justify-content:center;
+          font-size:22vw; font-weight:bold; color:#fff; text-shadow:0 4px 0 rgba(0,0,0,.3);}
+  #bigmsg.small{font-size:11vw;}
+
+  #answerRow{display:flex; gap:8px;}
+  #answerRow .btn{flex:1; min-height:96px; font-size:16px; line-height:1.35; padding:6px; position:relative;}
+  #answerRow .btn small{display:block;font-size:10px;font-weight:normal;opacity:.75;margin-top:3px;}
+  .btn.lit{background:#9fd0ff!important;color:var(--ink)!important;}
+  .btn.good{background:var(--green)!important;color:#fff!important;}
+  .btn.bad{background:#ffb4a8!important;color:var(--ink)!important;}
+  .fbmark{position:absolute; top:2px; right:6px; font-size:26px;}
+
+  /* ====== 計算 ====== */
+  #mathBody{flex:1; min-height:0; display:flex; flex-direction:column; padding:8px 12px 0; gap:8px;}
+  .timerbar{height:14px;background:rgba(255,255,255,.75);border:3px solid var(--line);
+            border-radius:999px;overflow:hidden;flex:none;}
+  .timerbar > div{height:100%;background:var(--green);width:100%;}
+  .timerbar.warn > div{background:var(--red);}
+  #mathTop{display:flex; align-items:center; gap:10px; flex:none;}
+  #mathPoke{width:clamp(64px,18vw,110px);aspect-ratio:1;flex:none;display:flex;align-items:center;justify-content:center;}
+  #mathPoke img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;}
+  #mathPoke .fallback{font-size:clamp(34px,10vw,60px);}
+  .bubble{position:relative; flex:1; min-width:0; background:#fff; border:3px solid var(--line);
+    border-radius:16px; padding:10px; display:flex; align-items:center; justify-content:center; min-height:82px;}
+  .bubble:before{content:""; position:absolute; left:-13px; top:32px;
+    border:7px solid transparent; border-right-color:var(--line);}
+  #question{font-size:clamp(26px,8.5vw,46px); font-weight:bold; letter-spacing:.03em;
+            text-align:center; font-variant-numeric:tabular-nums; line-height:1.2;}
+  #answerBox{flex:none; font-size:clamp(28px,9vw,42px); font-weight:bold; text-align:center; letter-spacing:.08em;
+    border:3px dashed #7c8f9b; border-radius:14px; padding:6px; min-height:66px;
+    background:rgba(255,255,255,.94); font-variant-numeric:tabular-nums;
+    display:flex; align-items:center; justify-content:center;}
+  #answerBox.ok{border-color:var(--green);background:#e6f7ec;color:var(--green);border-style:solid;}
+  #answerBox.ng{border-color:var(--red);background:#fdeceb;color:var(--red);border-style:solid;
+                animation:shake .3s; font-size:clamp(19px,5.6vw,32px);}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+
+  #keypad{flex:1; min-height:0; display:grid; grid-template-columns:repeat(3,1fr);
+          grid-template-rows:repeat(4,1fr); gap:7px; margin-top:4px;}
+  #keypad button{font-family:inherit;font-size:clamp(24px,7vw,36px);font-weight:bold;
+    border:4px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;
+    box-shadow:0 4px 0 var(--line); min-height:54px;}
+  #keypad button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line);}
+  #keypad .enter{background:var(--accent);}
+  #keypad .del{background:#ffd9d4;}
+
+  table.res{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;}
+  table.res th,table.res td{border:2px solid #cfdae1;padding:8px 9px;text-align:left;}
+  table.res th{background:#eef4f7;width:46%;font-size:13px;}
+  table.res td{font-weight:bold;font-variant-numeric:tabular-nums;}
+  table.res.lv th,table.res.lv td{text-align:center;width:auto;font-size:12px;padding:6px 4px;}
+  .badge{display:inline-block;background:var(--accent);border:3px solid var(--line);border-radius:999px;
+         padding:8px 18px;font-weight:bold;font-size:16px;margin:4px 6px 4px 0;}
+  #resBig{font-size:clamp(24px,7vw,36px);font-weight:bold;text-align:center;margin:6px 0;}
+  .gameframe{flex:1; min-height:0; width:100%; border:0; display:block; background:transparent; margin-top:8px;}
+  .hidden{display:none!important;}
+  .hist{font-size:12px;color:#5b6e7a;line-height:1.9;margin-top:10px;}
+  .kbd{display:inline-block;border:2px solid var(--line);border-bottom-width:3px;border-radius:5px;
+       padding:0 6px;font-size:11px;font-weight:bold;background:#fff;}
+  .lvup{color:var(--green);font-weight:bold;}
+  .lvdown{color:var(--red);font-weight:bold;}
+  #audioInfo{font-size:11px;color:#5b6e7a;margin-top:6px;}
+
+  @media (min-height:900px){
+    :root{--tap:70px;}
+    .btn.big{min-height:96px;font-size:22px;}
+    #answerRow .btn{min-height:106px;font-size:18px;}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    #answerRow .btn{min-height:64px;font-size:14px;}
+    .btn.big{min-height:64px;font-size:18px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+<div id="screenNbackSetup" class="screen">
+    <div class="scroll">
+      <div class="panel">
+        <h2>おなじさがし の<ruby>設定<rt>せってい</rt></ruby></h2>
+
+        <div class="q"><span class="n">1</span>なにを<ruby>覚<rt>おぼ</rt></ruby>える？</div>
+        <div class="row" id="nbMode" style="flex-direction:column">
+          <label class="chip wide on"><input type="radio" name="mode" value="pv" checked>
+            <span class="ic">👀</span><span><ruby>位置<rt>いち</rt></ruby> ＋ <ruby>見<rt>み</rt></ruby>た<ruby>目<rt>め</rt></ruby>
+            <small><ruby>音<rt>おと</rt></ruby>をつかいません</small></span></label>
+          <label class="chip wide"><input type="radio" name="mode" value="pa">
+            <span class="ic">👂</span><span><ruby>位置<rt>いち</rt></ruby> ＋ <ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>ごえ</rt></ruby>
+            <small>マスにはモンスターボールが<ruby>出<rt>で</rt></ruby>ます。<ruby>声<rt>こえ</rt></ruby>でききわけます</small></span></label>
+          <label class="chip wide"><input type="radio" name="mode" value="pva">
+            <span class="ic">🔥</span><span>トリプル（<ruby>位置<rt>いち</rt></ruby>＋<ruby>見<rt>み</rt></ruby>た<ruby>目<rt>め</rt></ruby>＋<ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>ごえ</rt></ruby>）
+            <small>3つ<ruby>同時<rt>どうじ</rt></ruby>。かなりむずかしい</small></span></label>
+        </div>
+
+        <div class="q"><span class="n">2</span>いくつ<ruby>前<rt>まえ</rt></ruby>とくらべる？</div>
+        <div class="stepper">
+          <button type="button" data-n="-1">−</button>
+          <div class="val"><span id="nbNVal">2</span>こ<ruby>前<rt>まえ</rt></ruby></div>
+          <button type="button" data-n="1">＋</button>
+        </div>
+
+        <div class="q"><span class="n">3</span>1<ruby>問<rt>もん</rt></ruby>の<ruby>時間<rt>じかん</rt></ruby></div>
+        <div class="row grow" id="nbSpeed">
+          <label class="chip"><input type="radio" name="spd" value="4500">🐢 4.5<ruby>秒<rt>びょう</rt></ruby></label>
+          <label class="chip"><input type="radio" name="spd" value="4000">ゆっくり 4.0<ruby>秒<rt>びょう</rt></ruby></label>
+          <label class="chip on"><input type="radio" name="spd" value="3200" checked>ふつう 3.2<ruby>秒<rt>びょう</rt></ruby></label>
+          <label class="chip"><input type="radio" name="spd" value="2500">はやい 2.5<ruby>秒<rt>びょう</rt></ruby></label>
+        </div>
+
+        <div class="q"><span class="n">4</span><ruby>問題<rt>もんだい</rt></ruby>の<ruby>数<rt>かず</rt></ruby></div>
+        <div class="row grow" id="nbTrials">
+          <label class="chip"><input type="radio" name="trl" value="12">12</label>
+          <label class="chip"><input type="radio" name="trl" value="15">15</label>
+          <label class="chip on"><input type="radio" name="trl" value="20" checked>20</label>
+          <label class="chip"><input type="radio" name="trl" value="30">30</label>
+        </div>
+
+        <div class="q"><span class="n">5</span>1<ruby>問<rt>もん</rt></ruby>ごとの ⭕❌<ruby>表示<rt>ひょうじ</rt></ruby></div>
+        <div class="row grow" id="nbFb">
+          <label class="chip on"><input type="radio" name="fb" value="on" checked>あり（れんしゅうむき）</label>
+          <label class="chip"><input type="radio" name="fb" value="off">なし</label>
+        </div>
+
+        <div class="q"><span class="n">6</span><ruby>音<rt>おと</rt></ruby>の<ruby>大<rt>おお</rt></ruby>きさ</div>
+        <input type="range" id="nbVol" min="0" max="100" value="70">
+        <div class="row" style="margin-top:4px">
+          <button class="btn ghost" type="button" id="nbTestCry">🔊 <ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>ごえ</rt></ruby>をためす</button>
+        </div>
+        <div id="audioInfo"></div>
+
+        <p class="note">
+          キーボードでは <span class="kbd">A</span>＝<ruby>位置<rt>いち</rt></ruby>、<span class="kbd">S</span>＝<ruby>見<rt>み</rt></ruby>た<ruby>目<rt>め</rt></ruby>、<span class="kbd">L</span>＝<ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>ごえ</rt></ruby>。
+        </p>
+        <div class="hist" id="history"></div>
+      </div>
+    </div>
+    <div class="bar row grow">
+      
+      <button class="btn primary" id="nbGo">はじめる ▶</button>
+    </div>
+  </div>
+<div id="screenNback" class="screen hidden">
+    <div class="hud">
+      <button class="iconbtn" id="nbQuit" style="min-width:48px;padding:6px 10px">◀</button>
+      <span id="nbHudN"></span>
+      <span id="nbHudTrial">0 / 0</span>
+      <span id="nbHudScore">✔ 0</span>
+    </div>
+    <div id="gridWrap"><div id="grid"></div></div>
+    <div id="bigmsg" class="hidden">3</div>
+    <div class="bar"><div id="answerRow"></div></div>
+  </div>
+<div id="screenResult" class="screen hidden">
+    <div class="scroll">
+      <div class="panel">
+        <h2 id="resTitle">けっか</h2>
+        <div id="resPoke" style="text-align:center;margin-bottom:8px"></div>
+        <div id="resBig"></div>
+        <div id="resBadges" style="text-align:center"></div>
+        <table class="res"><tbody id="resTable"></tbody></table>
+        <div id="resMsg" style="margin-top:12px;font-size:13px;line-height:1.8"></div>
+      </div>
+    </div>
+    <div class="bar row grow">
+      <button class="btn" id="resBack" style="flex:0 0 30%">◀ <ruby>設定<rt>せってい</rt></ruby></button>
+      
+      <button class="btn primary" id="resAgain">もういちど ▶</button>
+    </div>
+  </div>
+</div>
+<script>
+
+/* =========================================================
+   0. データ
+   ========================================================= */
+const SPRITE = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+/* 鳴き声は複数の配信元を順に試す。ogg 非対応の端末（iPhone / iPad の Safari）は
+   2番目の mp3 が再生でき、どれも読めなければ最後に電子音で代用する。 */
+const CRY_SOURCES = [
+  p => `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${p.id}.ogg`,
+  p => `https://play.pokemonshowdown.com/audio/cries/${p.en}.mp3`,
+  p => `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/legacy/${p.id}.ogg`
+];
+
+const POKEMON = [
+  {id:1,  name:"フシギダネ", en:"bulbasaur", e:"🌱"}, {id:4,  name:"ヒトカゲ",   en:"charmander", e:"🔥"},
+  {id:7,  name:"ゼニガメ",   en:"squirtle",  e:"💧"}, {id:25, name:"ピカチュウ", en:"pikachu",    e:"⚡"},
+  {id:39, name:"プリン",     en:"jigglypuff",e:"🎈"}, {id:52, name:"ニャース",   en:"meowth",     e:"🐱"},
+  {id:54, name:"コダック",   en:"psyduck",   e:"🦆"}, {id:63, name:"ケーシィ",   en:"abra",       e:"🥄"},
+  {id:66, name:"ワンリキー", en:"machop",    e:"💪"}, {id:74, name:"イシツブテ", en:"geodude",    e:"🪨"},
+  {id:92, name:"ゴース",     en:"gastly",    e:"👻"}, {id:95, name:"イワーク",   en:"onix",       e:"🐍"},
+  {id:104,name:"カラカラ",   en:"cubone",    e:"🦴"}, {id:129,name:"コイキング", en:"magikarp",   e:"🐟"},
+  {id:131,name:"ラプラス",   en:"lapras",    e:"🌊"}, {id:133,name:"イーブイ",   en:"eevee",      e:"🦊"},
+  {id:143,name:"カビゴン",   en:"snorlax",   e:"😴"}, {id:147,name:"ミニリュウ", en:"dratini",    e:"🐉"},
+  {id:6,  name:"リザードン", en:"charizard", e:"🐲"}, {id:9,  name:"カメックス", en:"blastoise",  e:"🐢"},
+  {id:3,  name:"フシギバナ", en:"venusaur",  e:"🌺"}, {id:26, name:"ライチュウ", en:"raichu",     e:"⚡"},
+  {id:35, name:"ピッピ",     en:"clefairy",  e:"⭐"}, {id:37, name:"ロコン",     en:"vulpix",     e:"🦊"},
+  {id:58, name:"ガーディ",   en:"growlithe", e:"🐕"}, {id:77, name:"ポニータ",   en:"ponyta",     e:"🐴"},
+  {id:81, name:"コイル",     en:"magnemite", e:"🧲"}, {id:113,name:"ラッキー",   en:"chansey",    e:"🥚"},
+  {id:123,name:"ストライク", en:"scyther",   e:"🗡️"}, {id:125,name:"エレブー",   en:"electabuzz", e:"🔌"},
+  {id:126,name:"ブーバー",   en:"magmar",    e:"🌋"}, {id:137,name:"ポリゴン",   en:"porygon",    e:"🔷"},
+  {id:144,name:"フリーザー", en:"articuno",  e:"❄️"}, {id:145,name:"サンダー",   en:"zapdos",     e:"🌩️"},
+  {id:146,name:"ファイヤー", en:"moltres",   e:"🔥"}, {id:150,name:"ミュウツー", en:"mewtwo",     e:"🧬"},
+  {id:151,name:"ミュウ",     en:"mew",       e:"✨"}, {id:94, name:"ゲンガー",   en:"gengar",     e:"😈"}
+];
+const byId = id => POKEMON.find(p => p.id === id);
+
+const VIS_POOL = [25, 4, 7, 1, 129, 143, 94, 54].map(byId);
+const AUD_POOL = [25, 143, 129, 94, 4, 7, 39, 81].map(byId);
+
+const SYNTH = {
+  25 :{w:'square',   f:[880,1500,1100,760],  d:.38, vib:0},
+  4  :{w:'sawtooth', f:[300,520,430,250],    d:.48, vib:5},
+  7  :{w:'triangle', f:[620,420,780,500],    d:.42, vib:0},
+  1  :{w:'sine',     f:[440,470,455,330],    d:.55, vib:14},
+  129:{w:'square',   f:[1300,1150,1300,1150],d:.26, vib:0},
+  143:{w:'sawtooth', f:[110,86,140,70],      d:.75, vib:3},
+  94 :{w:'sawtooth', f:[760,520,300,180],    d:.60, vib:9},
+  54 :{w:'triangle', f:[520,900,560,860],    d:.44, vib:0},
+  39 :{w:'sine',     f:[700,880,1050,900],   d:.50, vib:2},
+  81 :{w:'square',   f:[200,205,200,205],    d:.35, vib:22}
+};
+
+/* =========================================================
+   1. 画像
+   ========================================================= */
+const imgOK = {};
+POKEMON.forEach(p => {
+  const im = new Image();
+  im.onload  = () => imgOK[p.id] = true;
+  im.onerror = () => imgOK[p.id] = false;
+  im.src = SPRITE(p.id);
+});
+function pokeNode(p){
+  if(imgOK[p.id] === false){
+    const s = document.createElement('span');
+    s.className = 'fallback'; s.textContent = p.e; s.title = p.name;
+    return s;
+  }
+  const im = document.createElement('img');
+  im.src = SPRITE(p.id); im.alt = p.name; im.title = p.name; im.draggable = false;
+  im.onerror = function(){
+    imgOK[p.id] = false;
+    const s = document.createElement('span');
+    s.className = 'fallback'; s.textContent = p.e; s.title = p.name;
+    if(this.parentNode) this.parentNode.replaceChild(s, this);
+  };
+  return im;
+}
+const BALL_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="50" cy="50" r="44" fill="#f0f0f0" stroke="#20303a" stroke-width="6"/>
+  <path d="M6 50a44 44 0 0 1 88 0z" fill="#e3350d" stroke="#20303a" stroke-width="6"/>
+  <line x1="6" y1="50" x2="94" y2="50" stroke="#20303a" stroke-width="7"/>
+  <circle cx="50" cy="50" r="14" fill="#fff" stroke="#20303a" stroke-width="6"/></svg>`;
+function ballNode(){
+  const d = document.createElement('div');
+  d.style.cssText = 'width:84%;height:84%;display:flex';
+  d.innerHTML = BALL_SVG;
+  return d.firstElementChild;
+}
+
+/* =========================================================
+   2. 音
+   ========================================================= */
+let ctx = null, master = null, cryBuf = {}, realCryAvailable = null, volume = 0.7;
+function audioInit(){
+  if(ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return null;
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
+  return ctx;
+}
+function audioUnlock(){
+  const c = audioInit(); if(!c) return;
+  if(c.state === 'suspended') c.resume();
+  const b = c.createBuffer(1,1,22050), s = c.createBufferSource();
+  s.buffer = b; s.connect(c.destination); s.start(0);
+}
+function setVolume(v){ volume = v; if(master) master.gain.value = v; }
+
+const loading = {};
+async function loadCry(id){
+  if(cryBuf[id] !== undefined) return cryBuf[id];
+  if(loading[id]) return loading[id];
+  const c = audioInit();
+  if(!c){ cryBuf[id] = null; return null; }
+  const p = byId(id);
+  loading[id] = (async () => {
+    for(const src of CRY_SOURCES){
+      try{
+        const res = await fetch(src(p), {mode:'cors'});
+        if(!res.ok) continue;
+        const ab = await res.arrayBuffer();
+        const buf = await new Promise((ok,ng) => {
+          const r = c.decodeAudioData(ab, ok, ng);
+          if(r && r.then) r.then(ok, ng);
+        });
+        cryBuf[id] = buf;
+        if(realCryAvailable !== true){ realCryAvailable = true; updateAudioInfo(); }
+        return buf;
+      }catch(e){ /* 次の配信元へ */ }
+    }
+    cryBuf[id] = null;
+    if(realCryAvailable === null){ realCryAvailable = false; updateAudioInfo(); }
+    return null;
+  })();
+  const r = await loading[id];
+  delete loading[id];
+  return r;
+}
+function preloadCries(list){ list.forEach(p => loadCry(p.id)); }
+
+const synthCache = {};
+function synthFor(id){
+  if(SYNTH[id]) return SYNTH[id];
+  if(synthCache[id]) return synthCache[id];
+  const waves = ['square','sawtooth','triangle','sine'];
+  const h = (id * 2654435761) % 2147483647;
+  const r = k => ((h >> (k*3)) % 100) / 100;
+  const base = 150 + Math.round(r(1) * 750);
+  return synthCache[id] = {
+    w: waves[id % 4],
+    f: [base, base*(1+r(2)), base*(0.6+r(3)), base*(0.8+r(4)*0.6)],
+    d: 0.3 + r(5)*0.35,
+    vib: Math.round(r(6)*15)
+  };
+}
+function playSynth(id){
+  const c = audioInit(); if(!c) return;
+  if(c.state === 'suspended') c.resume();
+  const s = synthFor(id), t0 = c.currentTime;
+  const osc = c.createOscillator();
+  osc.type = s.w;
+  osc.frequency.setValueAtTime(s.f[0], t0);
+  s.f.forEach((f,i) => { if(i) osc.frequency.linearRampToValueAtTime(f, t0 + s.d*(i/(s.f.length-1))); });
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+  g.gain.setValueAtTime(0.5, t0 + s.d*0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + s.d);
+  osc.connect(g);
+  if(s.vib){
+    const lfo = c.createOscillator(), lg = c.createGain();
+    lfo.frequency.value = 11; lg.gain.value = s.f[0]*s.vib/100;
+    lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t0); lfo.stop(t0 + s.d);
+  }
+  g.connect(master || c.destination);
+  osc.start(t0); osc.stop(t0 + s.d + 0.02);
+}
+function playCry(id){
+  const c = audioInit(); if(!c) return;
+  if(c.state === 'suspended') c.resume();
+  const buf = cryBuf[id];
+  if(buf){
+    const src = c.createBufferSource();
+    src.buffer = buf; src.connect(master); src.start(0);
+  }else{
+    playSynth(id);
+    if(cryBuf[id] === undefined) loadCry(id);
+  }
+}
+function updateAudioInfo(){
+  const el = document.getElementById('audioInfo'); if(!el) return;
+  el.textContent = realCryAvailable === true  ? 'なきごえ：ほんものの データを さいせいします'
+                 : realCryAvailable === false ? 'なきごえ：よみこめないため でんしおんで だいようします'
+                 : 'なきごえ：「ためす」を おすと かくにんできます';
+}
+
+const SCREENS = {'nbackSetup': 'screenNbackSetup', 'nback': 'screenNback', 'result': 'screenResult'};
+const mem = {};
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return mem[k] ?? null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ mem[k] = v; } }
+};
+
+let current = 'nbackSetup';
+function go(name){
+ if(!SCREENS[name]) return;
+ Object.values(SCREENS).forEach(id => document.getElementById(id).classList.add('hidden'));
+ document.getElementById(SCREENS[name]).classList.remove('hidden');
+ current=name;
+ if(name === 'nbackSetup'){ renderHistory(); updateAudioInfo(); }
+ if(name === "nback") fitGrid();
+ const sc=document.querySelector('#'+SCREENS[name]+' .scroll');
+ if(sc) sc.scrollTop=0;
+}
+document.addEventListener('click', e => { const t=e.target.closest('[data-go]'); if(t) go(t.dataset.go); });
+document.querySelectorAll('.chip input').forEach(inp => {
+  inp.addEventListener('change', () => {
+    const grp = inp.closest('.row');
+    if(inp.type === 'radio'){
+      grp.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+      inp.closest('.chip').classList.add('on');
+    }else inp.closest('.chip').classList.toggle('on', inp.checked);
+  });
+});
+const pickedRadio  = id => document.querySelector('#'+id+' input:checked').value;
+const pickedChecks = id => [...document.querySelectorAll('#'+id+' input:checked')].map(i => i.value);
+
+/* 押した瞬間に反応させる。click を待つと連打のとき取りこぼすので
+   pointerdown で拾い、直後に来る合成 click は無視する。 */
+function bindTap(el, fn){
+  let last = 0;
+  el.addEventListener('pointerdown', e => {
+    if(e.isPrimary === false || (e.button && e.button !== 0)) return;
+    last = Date.now();
+    e.preventDefault();
+    fn();
+  });
+  el.addEventListener('click', () => { if(Date.now() - last > 700) fn(); });
+}
+
+const rnd = n => Math.floor(Math.random() * n);
+
+const CH = {
+  pos:{rich:'<ruby>位置<rt>いち</rt></ruby>',                            key:'A', icon:'📍', pool:9},
+  vis:{rich:'<ruby>見<rt>み</rt></ruby>た<ruby>目<rt>め</rt></ruby>',    key:'S', icon:'👀', pool:8},
+  aud:{rich:'<ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>ごえ</rt></ruby>',  key:'L', icon:'👂', pool:8}
+};
+const CHPLAIN = {pos:'位置', vis:'見た目', aud:'鳴き声'};
+const MODES = { pv:['pos','vis'], pa:['pos','aud'], pva:['pos','vis','aud'] };
+
+let nbN = parseInt(store.get('nbN') || '2', 10);
+function nbSetN(d){
+  nbN = Math.min(9, Math.max(1, nbN + d));
+  document.getElementById('nbNVal').textContent = nbN;
+  store.set('nbN', nbN);
+}
+document.querySelectorAll('#screenNbackSetup .stepper button')
+  .forEach(b => b.addEventListener('click', () => nbSetN(parseInt(b.dataset.n, 10))));
+nbSetN(0);
+
+const gridEl = document.getElementById('grid');
+for(let i=0;i<9;i++){ const c = document.createElement('div'); c.className='cell'; gridEl.appendChild(c); }
+const cells = [...gridEl.children];
+
+/* グリッドは常に正方形：外枠の短いほうの辺に合わせて実寸を指定する */
+const gridWrapEl = document.getElementById('gridWrap');
+function fitGrid(){
+  const w = gridWrapEl.clientWidth  - 8;
+  const h = gridWrapEl.clientHeight - 8;
+  const s = Math.max(120, Math.min(w, h));
+  gridEl.style.width  = s + 'px';
+  gridEl.style.height = s + 'px';
+}
+if(window.ResizeObserver) new ResizeObserver(fitGrid).observe(gridWrapEl);
+window.addEventListener('resize', fitGrid);
+window.addEventListener('orientationchange', () => setTimeout(fitGrid, 250));
+
+function buildSequence(n, trials, channels, rate){
+  rate = rate || 0.3;
+  const seq = [];
+  for(let i=0;i<trials;i++){
+    const t = {};
+    channels.forEach(ch => {
+      const pool = CH[ch].pool;
+      if(i >= n && Math.random() < rate) t[ch] = seq[i-n][ch];
+      else{ let v; do{ v = rnd(pool); }while(i >= n && v === seq[i-n][ch]); t[ch] = v; }
+    });
+    seq.push(t);
+  }
+  return seq;
+}
+
+let nb = null, nbTimers = [];
+const clearNbTimers = () => { nbTimers.forEach(clearTimeout); nbTimers = []; };
+const later = (fn, ms) => { nbTimers.push(setTimeout(fn, ms)); };
+
+document.getElementById('nbTestCry').addEventListener('click', async () => {
+  audioUnlock(); setVolume(document.getElementById('nbVol').value / 100);
+  const p = AUD_POOL[rnd(AUD_POOL.length)];
+  await loadCry(p.id); playCry(p.id); updateAudioInfo();
+});
+document.getElementById('nbVol').addEventListener('input', e => setVolume(e.target.value/100));
+document.getElementById('nbQuit').addEventListener('click', nbAbort);
+
+document.getElementById('nbGo').addEventListener('click', () => nbStart({
+  mode  : pickedRadio('nbMode'),
+  n     : nbN,
+  speed : parseInt(pickedRadio('nbSpeed'), 10),
+  trials: parseInt(pickedRadio('nbTrials'), 10) + nbN,
+  fb    : pickedRadio('nbFb') === 'on'
+}));
+
+function nbStart(cfg){
+  audioUnlock(); setVolume(document.getElementById('nbVol').value / 100);
+  const channels = MODES[cfg.mode];
+  if(channels.includes('aud')) preloadCries(AUD_POOL);
+
+  nb = {...cfg, channels, i:-1, pressed:{}, stat:{}, running:true,
+        seq: buildSequence(cfg.n, cfg.trials, channels)};
+  channels.forEach(ch => nb.stat[ch] = {hit:0, miss:0, fa:0, cr:0});
+
+  buildAnswerRow(channels);
+  document.getElementById('nbHudN').innerHTML = cfg.n + 'こ<ruby>前<rt>まえ</rt></ruby>';
+  document.getElementById('nbHudTrial').textContent = '0 / ' + cfg.trials;
+  document.getElementById('nbHudScore').textContent = '✔ 0';
+  cells.forEach(c => { c.className = 'cell'; c.innerHTML = ''; });
+  go('nback');
+  countdown(3, nbNext);
+}
+
+function buildAnswerRow(channels){
+  const row = document.getElementById('answerRow');
+  row.innerHTML = '';
+  channels.forEach(ch => {
+    const b = document.createElement('button');
+    b.className = 'btn blue'; b.id = 'btn_' + ch;
+    b.innerHTML = `<span style="font-size:26px">${CH[ch].icon}</span><br>おなじ${CH[ch].rich}<small>${CH[ch].key}</small>`;
+    bindTap(b, () => nbPress(ch));
+    row.appendChild(b);
+  });
+}
+
+function countdown(k, done){
+  const stage = gridWrapEl, big = document.getElementById('bigmsg');
+  stage.classList.add('hidden'); big.classList.remove('hidden'); big.classList.remove('small');
+  const tick = v => {
+    if(!nb || !nb.running) return;
+    if(v === 0){
+      big.textContent = 'よーい ドン！'; big.classList.add('small');
+      later(() => { big.classList.add('hidden'); stage.classList.remove('hidden'); fitGrid(); done(); }, 700);
+      return;
+    }
+    big.textContent = v;
+    later(() => tick(v-1), 700);
+  };
+  tick(k);
+}
+
+function nbNext(){
+  if(!nb || !nb.running) return;
+  if(nb.i >= 0) nbScoreTrial();
+  nb.i++;
+  if(nb.i >= nb.trials){ nbFinish(); return; }
+
+  nb.pressed = {};
+  nb.channels.forEach(ch => document.getElementById('btn_' + ch).classList.remove('lit'));
+  document.getElementById('nbHudTrial').textContent = (nb.i+1) + ' / ' + nb.trials;
+
+  const t = nb.seq[nb.i];
+  cells.forEach(c => { c.className = 'cell'; c.innerHTML = ''; });
+  const cell = cells[t.pos];
+  cell.classList.add('active');
+  cell.appendChild(nb.channels.includes('vis') ? pokeNode(VIS_POOL[t.vis]) : ballNode());
+  if(nb.channels.includes('aud')) playCry(AUD_POOL[t.aud].id);
+
+  const showMs = Math.round(nb.speed * 0.6);
+  later(() => { cell.classList.remove('active'); cell.innerHTML = ''; }, showMs);
+  later(nbNext, nb.speed);
+}
+
+function nbPress(ch){
+  if(!nb || !nb.running || nb.i < 0) return;
+  if(!nb.channels.includes(ch) || nb.pressed[ch]) return;
+  nb.pressed[ch] = true;
+  document.getElementById('btn_' + ch).classList.add('lit');
+}
+
+function showFeedback(ch, good){
+  const b = document.getElementById('btn_' + ch);
+  b.classList.remove('good','bad');
+  b.classList.add(good ? 'good' : 'bad');
+  const m = document.createElement('span');
+  m.className = 'fbmark'; m.textContent = good ? '⭕' : '❌';
+  b.appendChild(m);
+  later(() => { b.classList.remove('good','bad'); if(m.parentNode) m.remove(); },
+        Math.min(900, nb.speed * 0.5));
+}
+
+function nbScoreTrial(){
+  const i = nb.i;
+  if(i < nb.n) return;
+  const cur = nb.seq[i], prev = nb.seq[i - nb.n];
+  nb.channels.forEach(ch => {
+    const isMatch = cur[ch] === prev[ch];
+    const p = !!nb.pressed[ch], s = nb.stat[ch];
+    if(isMatch && p) s.hit++;
+    else if(isMatch && !p) s.miss++;
+    else if(!isMatch && p) s.fa++;
+    else s.cr++;
+    if(nb.fb) showFeedback(ch, isMatch === p);
+  });
+  const hits = nb.channels.reduce((a,ch) => a + nb.stat[ch].hit, 0);
+  document.getElementById('nbHudScore').textContent = '✔ ' + hits;
+}
+
+const accOf = s => { const t = s.hit+s.miss+s.fa+s.cr; return t ? (s.hit+s.cr)/t : 0; };
+
+function nbAbort(){
+  if(nb) nb.running = false;
+  clearNbTimers();
+  gridWrapEl.classList.remove('hidden');
+  document.getElementById('bigmsg').classList.add('hidden');
+  go('nbackSetup');
+}
+
+function nbFinish(){
+  nb.running = false; clearNbTimers();
+  const accs = nb.channels.map(ch => accOf(nb.stat[ch]));
+  const overall = accs.reduce((a,b) => a+b, 0) / accs.length;
+  const scored = nb.trials - nb.n;
+  const misses = nb.channels.reduce((a,ch) => a + nb.stat[ch].miss, 0);
+  const pct = Math.round(overall * 100);
+
+  let verdict, cls = '';
+  const RB = s => s;  // 可読ヘルパ
+  if(overall >= 0.85 && misses <= Math.max(1, scored*0.15)){
+    cls = 'lvup';
+    verdict = `かんぺき！ つぎは ${Math.min(9,nb.n+1)}こ<ruby>前<rt>まえ</rt></ruby>に ちょうせんしてみよう。`;
+    nbN = Math.min(9, nb.n + 1);
+  }else if(overall < 0.65){
+    cls = 'lvdown';
+    verdict = nb.n > 1
+      ? `すこし むずかしかったね。${nb.n-1}こ<ruby>前<rt>まえ</rt></ruby>で れんしゅうしよう。`
+      : `ゆっくりで だいじょうぶ。もういちど やってみよう。`;
+    nbN = Math.max(1, nb.n - 1);
+  }else{
+    verdict = `いいちょうし！ もうすこし ${nb.n}こ<ruby>前<rt>まえ</rt></ruby>を つづけよう。`;
+  }
+  document.getElementById('nbNVal').textContent = nbN;
+  store.set('nbN', nbN);
+
+  const MODENAME = {pv:'位置＋見た目', pa:'位置＋鳴き声', pva:'トリプル'};
+  const hist = JSON.parse(store.get('nbHist') || '[]');
+  hist.unshift({n:nb.n, m:MODENAME[nb.mode], acc:pct, t:new Date().toLocaleString('ja-JP')});
+  store.set('nbHist', JSON.stringify(hist.slice(0,20)));
+
+  const star = POKEMON[rnd(POKEMON.length)];
+  showStar(star, star.name + 'が みにきたよ！');
+
+  document.getElementById('resTitle').innerHTML =
+    `おなじさがし（${nb.n}こ<ruby>前<rt>まえ</rt></ruby>・${MODENAME[nb.mode]}）`;
+  document.getElementById('resBig').innerHTML =
+    `<ruby>正解率<rt>せいかいりつ</rt></ruby> ${pct}%`;
+  document.getElementById('resBadges').innerHTML = '';
+  document.getElementById('resTable').innerHTML =
+    nb.channels.map(ch => {
+      const s = nb.stat[ch];
+      return `<tr><th>${CH[ch].rich}：<ruby>正解率<rt>せいかいりつ</rt></ruby></th><td>${Math.round(accOf(s)*100)}%</td></tr>
+              <tr><th>${CH[ch].rich}：⭕／みのがし／おしすぎ</th><td>${s.hit} / ${s.miss} / ${s.fa}</td></tr>`;
+    }).join('') +
+    `<tr><th>とった<ruby>問題数<rt>もんだいすう</rt></ruby></th><td>${scored}</td></tr>`;
+  document.getElementById('resMsg').innerHTML = `<span class="${cls}">${verdict}</span>`;
+
+  const cfg = {...nb};
+  document.getElementById('resAgain').onclick = () => nbStart({...cfg, n:nbN, trials:cfg.trials - cfg.n + nbN});
+  document.getElementById('resBack').onclick  = () => go('nbackSetup');
+  go('result');
+}
+
+function showStar(p, caption){
+  const box = document.getElementById('resPoke');
+  box.innerHTML = '';
+  const nd = pokeNode(p);
+  nd.style.width = '120px'; nd.style.height = '120px';
+  if(nd.tagName === 'SPAN') nd.style.fontSize = '72px';
+  box.appendChild(nd);
+  const cap = document.createElement('div');
+  cap.style.cssText = 'font-size:13px;color:#5b6e7a';
+  cap.textContent = caption || '';
+  box.appendChild(cap);
+}
+function renderHistory(){
+  const hist = JSON.parse(store.get('nbHist') || '[]');
+  const el = document.getElementById('history');
+  el.innerHTML = hist.length ? '<b>これまでの きろく</b><br>' +
+    hist.map(h => `${h.t}／${h.n}こ前 ${h.m||''} ${h.acc}%`).join('<br>') : '';
+}
+
+document.addEventListener('keydown',e=>{if(current!=='nback')return;const k=e.key.toLowerCase();if(k==='a'){e.preventDefault();nbPress('pos');}if(k==='s'){e.preventDefault();nbPress('vis');}if(k==='l'){e.preventDefault();nbPress('aud');}if(k==='escape')nbAbort();});
+go('nbackSetup'); updateAudioInfo(); fitGrid();
+</script>
+</body>
+</html>
