@@ -1,9 +1,17 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>森のオニム</title>
 <style>
 :root{font:700 16px system-ui,sans-serif;color:#21453c;background:#f8f5de;--red:#a42e3b;--blue:#165a9a}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% 0,#dcf3bc,transparent 65%);min-height:100svh;padding:12px 15px 18px}main{max-width:1100px;margin:auto;display:grid;grid-template-columns:minmax(0, 680px) 290px;gap:18px;align-items:center;justify-content:center}header{max-width:990px;margin:auto auto 9px;display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(24px,4vw,45px);margin:0;line-height:1.06;letter-spacing:.06em}small{display:block;color:#456a5b;letter-spacing:.12em;font-size:11px;margin-top:4px}button,summary{border:2px solid #c3d8ac;min-height:45px;border-radius:15px;background:#fffdeb;padding:7px 13px;color:#21453c;font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:4px solid #1268af}button.primary{background:#255e4b;color:white;border-color:#255e4b}canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none;border-radius:21px;background:#8c5937;box-shadow:0 7px 0 #61412d,0 12px 23px #51442b33}section{display:grid;gap:9px}.card{padding:11px 13px;border:2px solid #d4e0bd;border-radius:18px;background:#fffef0}.scores{display:grid;grid-template-columns:1fr 1fr;gap:7px}.team{border-radius:12px;padding:8px;background:#fae3e2;color:var(--red)}.team.blue{background:#e3f3ff;color:var(--blue)}.team strong{font-size:24px}#turn{font-size:clamp(18px,3vw,26px);margin:0 0 5px}#hint{font-size:14px;line-height:1.55;margin:0}progress{width:100%;accent-color:#3a805b;height:13px;display:block}details p{font-size:14px;line-height:1.65;margin:.5em 0}summary{list-style:none;display:flex;align-items:center;justify-content:space-between}summary:after{content:'＋'}details[open] summary:after{content:'−'}#pop{position:fixed;inset:0;display:grid;place-items:center;background:#193a32a8;padding:16px;z-index:2}#pop[hidden]{display:none}#pop>div{background:#fff7d9;border:4px solid #f1cd6d;border-radius:25px;text-align:center;padding:23px;box-shadow:0 8px 0 #60452a}#pop h2{font-size:30px;margin:4px 0 15px}.modes{display:flex;gap:6px;margin-bottom:8px}.modes button{flex:1;padding:4px 7px;font-size:14px}.modes button[aria-pressed=true]{background:#255e4b;color:white;border-color:#255e4b}.controls[hidden]{display:none}.controls{margin:6px 0 0;font-size:13px;display:grid;gap:3px}.controls select{width:100%;color:#21453c;background:#fffdeb;border:2px solid #c3d8ac;border-radius:12px;min-height:44px;font:inherit;padding:3px 10px}.placeRow{display:grid;grid-template-columns:44px 1fr 44px;gap:5px;align-items:center}.placeRow button{font-size:21px;padding:0}.placeRow input{margin:0;width:100%;height:44px;accent-color:#3a805b;touch-action:pan-y}.placeRow :disabled{opacity:.4;cursor:default}.badge{font-size:12px;border-radius:20px;padding:5px 9px;background:#f5dc8d;white-space:nowrap}.board{max-width:min(100%,calc(100svh - 96px));margin:auto;width:100%}@media(max-width:760px) and (orientation:portrait){main{display:flex;flex-direction:column;gap:11px}section{width:100%}.board{order:1;max-width:min(100%,59svh)}section{display:contents}.scores{order:0;width:100%}#status{order:2;width:100%}details{order:3;width:100%}}@media(max-height:500px) and (orientation:landscape){body{padding:7px}main{grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:8px}.board{max-width:calc(100svh - 63px)}header{margin-bottom:4px}small{display:none}#hint{font-size:12px}.card{padding:5px 7px}}
+
+/* Keep room to pull the bottom chip without reaching the screen edge. */
+body{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
+header{min-height:42px;margin-bottom:6px}h1{font-size:clamp(20px,3.1vw,31px)}header small{display:none}#reset{min-height:38px;padding:4px 9px;font-size:13px}
+.board{position:relative;max-width:min(100%,calc(100svh - 120px));padding-bottom:10px}
+@media(max-width:760px) and (orientation:portrait){.board{max-width:min(100%,68svh,calc(100svh - 165px));padding-bottom:28px}.team{padding:5px 8px}.team br{display:none}.team strong{font-size:17px;margin-left:4px}.scores{gap:6px}main{gap:6px}}
+@media(orientation:landscape) and (max-height:500px){.board{max-width:min(100%,calc(100svh - 106px));padding-bottom:20px}}
+.pull-tip{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:11px;color:#47654c;pointer-events:none}
 </style>
 <header><div><h1>🌿 森のオニム</h1><small>おはじき対戦 · 児童館ルール</small></div><button id="reset" aria-label="初めからやり直す">↻ はじめから</button></header>
-<main><div class="board"><canvas id="b" width="1120" height="1120" aria-label="オニム盤。白チップを引いて離すと発射"></canvas></div>
+<main><div class="board"><canvas id="b" width="1120" height="1120" aria-label="オニム盤。白チップを引いて離すと発射"></canvas><span class="pull-tip" aria-hidden="true">白から少し引くだけで飛ぶよ</span></div>
 <section><div class="scores"><div class="team">🌸 あか<br><strong id="nr">10</strong> まい</div><div class="team blue"><span id="blue-label">💧 あお</span><br><strong id="nb">10</strong> まい</div></div>
 <div id="status" class="card" role="status" aria-live="polite"><div class="modes" aria-label="対戦モード"><button id="versus" aria-pressed="true">ふたり</button><button id="solo" aria-pressed="false">ひとり 🤖</button></div><label id="difficulty-row" class="controls" hidden>コンピューターのつよさ
 <select id="difficulty"><option value="easy" selected>🌱 やさしい</option><option value="normal">🌿 ふつう</option><option value="hard">🌳 つよい</option></select></label><p id="turn"></p><p id="hint"></p><div id="position-row" class="controls"><span id="position-label">白チップの場所</span><div class="placeRow"><button id="left" aria-label="白チップを左へ">◀</button><input type="range" id="position" min="103" max="457" value="280" aria-labelledby="position-label"><button id="right" aria-label="白チップを右へ">▶</button></div></div><progress id="power" value="0" max="100" aria-label="はじく強さ"></progress></div>
@@ -141,6 +149,7 @@ function cpuPlay(){
  const b=cpuChoice();place(b.x);launch(b.vx,b.vy);paint()
 }
 function frame(time){if(moving){acc+=Math.min(.045,(time-(stamp||time))/1000);while(acc>=1/180&&moving){physics();acc-=1/180}paint()}stamp=time;requestAnimationFrame(frame)}
+const pullStrength=worldDistance=>clamp(worldDistance*cv.getBoundingClientRect().width/S/34,0,1);
 function point(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*S/r.width,y:(e.clientY-r.top)*S/r.height}}
 cv.addEventListener('pointerdown',e=>{
  if(moving||ended||(mode==='cpu'&&side===1)||drag||e.button>0)return;
@@ -153,10 +162,10 @@ cv.addEventListener('pointerdown',e=>{
  }
  drag={id:e.pointerId,x:white.x,y:white.y,ox:p.x-white.x,oy:p.y-white.y};cv.setPointerCapture(e.pointerId);e.preventDefault()
 });
-cv.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const p=point(e);drag.x=p.x-drag.ox;drag.y=p.y-drag.oy;el('power').value=Math.min(100,len(drag.x-white.x,drag.y-white.y)/1.05);paint()});
+cv.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const p=point(e);drag.x=p.x-drag.ox;drag.y=p.y-drag.oy;el('power').value=Math.round(pullStrength(len(drag.x-white.x,drag.y-white.y))*100);paint()});
 cv.addEventListener('pointerup',e=>{
  if(drag?.id!==e.pointerId)return;const p=point(e),dx=white.x-(p.x-drag.ox),dy=white.y-(p.y-drag.oy),mag=len(dx,dy);drag=null;el('power').value=0;
- if(mag>=5){const v=clamp(mag*8.4,95,870);launch(dx/mag*v,dy/mag*v)}paint()
+ if(pullStrength(mag)>=.10){const v=95+775*Math.pow(pullStrength(mag),1.35);launch(dx/mag*v,dy/mag*v)}paint()
 });
 const cancel=e=>{if(drag?.id===e.pointerId){drag=null;el('power').value=0;paint()}};
 cv.addEventListener('pointercancel',cancel);cv.addEventListener('lostpointercapture',cancel);
