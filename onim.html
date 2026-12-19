@@ -1,0 +1,96 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>森のオニム</title>
+<style>
+:root{font:700 16px system-ui,sans-serif;color:#21453c;background:#f8f5de;--red:#a42e3b;--blue:#165a9a}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% 0,#dcf3bc,transparent 65%);min-height:100svh;padding:12px 15px 18px}main{max-width:1100px;margin:auto;display:grid;grid-template-columns:minmax(0, 680px) 290px;gap:18px;align-items:center;justify-content:center}header{max-width:990px;margin:auto auto 9px;display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(24px,4vw,45px);margin:0;line-height:1.06;letter-spacing:.06em}small{display:block;color:#456a5b;letter-spacing:.12em;font-size:11px;margin-top:4px}button,summary{border:2px solid #c3d8ac;min-height:45px;border-radius:15px;background:#fffdeb;padding:7px 13px;color:#21453c;font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:4px solid #1268af}button.primary{background:#255e4b;color:white;border-color:#255e4b}canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none;border-radius:21px;background:#8c5937;box-shadow:0 7px 0 #61412d,0 12px 23px #51442b33}section{display:grid;gap:9px}.card{padding:11px 13px;border:2px solid #d4e0bd;border-radius:18px;background:#fffef0}.scores{display:grid;grid-template-columns:1fr 1fr;gap:7px}.team{border-radius:12px;padding:8px;background:#fae3e2;color:var(--red)}.team.blue{background:#e3f3ff;color:var(--blue)}.team strong{font-size:24px}#turn{font-size:clamp(18px,3vw,26px);margin:0 0 5px}#hint{font-size:14px;line-height:1.55;margin:0}progress{width:100%;accent-color:#3a805b;height:13px;display:block}details p{font-size:14px;line-height:1.65;margin:.5em 0}summary{list-style:none;display:flex;align-items:center;justify-content:space-between}summary:after{content:'＋'}details[open] summary:after{content:'−'}#pop{position:fixed;inset:0;display:grid;place-items:center;background:#193a32a8;padding:16px;z-index:2}#pop[hidden]{display:none}#pop>div{background:#fff7d9;border:4px solid #f1cd6d;border-radius:25px;text-align:center;padding:23px;box-shadow:0 8px 0 #60452a}#pop h2{font-size:30px;margin:4px 0 15px}.badge{font-size:12px;border-radius:20px;padding:5px 9px;background:#f5dc8d;white-space:nowrap}.board{max-width:min(100%,calc(100svh - 96px));margin:auto;width:100%}@media(max-width:760px) and (orientation:portrait){main{display:flex;flex-direction:column;gap:11px}section{width:100%}.board{order:1;max-width:min(100%,59svh)}section{display:contents}.scores{order:0;width:100%}#status{order:2;width:100%}details{order:3;width:100%}}@media(max-height:500px) and (orientation:landscape){body{padding:7px}main{grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:8px}.board{max-width:calc(100svh - 63px)}header{margin-bottom:4px}small{display:none}#hint{font-size:12px}.card{padding:5px 7px}}
+</style>
+<header><div><h1>🌿 森のオニム</h1><small>おはじき対戦 · 児童館ルール</small></div><button id="reset" aria-label="初めからやり直す">↻ はじめから</button></header>
+<main><div class="board"><canvas id="b" width="1120" height="1120" aria-label="オニム盤。白チップを引いて離すと発射"></canvas></div>
+<section><div class="scores"><div class="team">🌸 あか<br><strong id="nr">10</strong> まい</div><div class="team blue">💧 あお<br><strong id="nb">10</strong> まい</div></div>
+<div id="status" class="card" role="status" aria-live="polite"><p id="turn"></p><p id="hint"></p><progress id="power" value="0" max="100" aria-label="はじく強さ"></progress></div>
+<details class="card"><summary>あそびかた</summary><p>① 白をさわって、ねらう向きと反対に引いて、はなす。長く引くと強くとぶよ。<br>② ２回目から、手前の緑のわくをタップすると白を置き直せるよ。<br>③ 自分の色を入れるともう１回。白も穴に落ちたら交代。相手の色が落ちたら相手の取り分。<br>④ 自分の色を全部入れたら、最後に黄色を入れよう。早く黄色を入れると負けだよ。</p><p>１台で交代する２陣営対戦。２人ずつチームにしても遊べます。</p></details></section></main>
+<div id="pop" hidden><div><span class="badge">🌟 ゲームおわり 🌟</span><h2 id="winner"></h2><p id="why"></p><button class="primary" id="again">もういっかい</button></div></div>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), cv=el('b'), ctx=cv.getContext('2d'), S=560,R=12;
+ctx.scale(2,2);
+const palette=[['#fac3af','#d44851','#822431'],['#b8edfb','#379ddd','#174977'],['#fff2a4','#eebe39','#966519'],['#fff','#eef3df','#9bac93']];
+const holes=[[31,31],[529,31],[31,529],[529,529]];
+let chips,white,side,opening,moving,ended,drag,shot,quiet,stamp,acc,notice,earlyKing;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), len=(x,y)=>Math.hypot(x,y);
+function disc(x,y,c){return {x,y,c,vx:0,vy:0,in:true}}
+function place(x){const y=side?78:482;if(x===undefined)x=[280,310,250,340,220,370,190,400,160,430,130,450,110].find(q=>!chips.some(c=>c!==white&&c.in&&len(c.x-q,c.y-y)<2*R+2))??280;white.x=x;white.y=y;white.vx=white.vy=0;white.in=true}
+function init(){
+ chips=[];for(let i=0;i<20;i++){const a=i*Math.PI/10;chips.push(disc(280+112*Math.cos(a),280+112*Math.sin(a),i%2));}
+ chips.push(disc(280,280,2));white=disc(280,482,3);chips.push(white);
+ side=0;opening=[true,true];moving=ended=false;drag=null;quiet=acc=0;stamp=0;earlyKing=null;el('pop').hidden=true;el('power').value=0;notice='白を引いて、はなそう！ 矢印の方向にとぶよ。';place();hud();paint();
+}
+function rest(c){return chips.filter(p=>p.in&&p.c===c).length}
+function hud(){el('nr').textContent=rest(0);el('nb').textContent=rest(1);el('turn').textContent=ended?'🌟 ゲームおわり':(side?'💧 あお':'🌸 あか')+' のばん';el('hint').textContent=notice}
+function circle(x,y,r,fill,stroke,w=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}}
+function box(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
+function paint(){
+ box(0,0,S,S,22,'#865536');box(12,12,536,536,14,'#d29854');
+ const wood=ctx.createLinearGradient(0,15,S,S);wood.addColorStop(0,'#fbdb9a');wood.addColorStop(1,'#f3bd75');
+ box(24,24,512,512,13,wood,'#a97642');ctx.save();ctx.beginPath();ctx.rect(25,25,510,510);ctx.clip();
+ for(let j=0;j<24;j++){ctx.strokeStyle=j%3?'#bc844223':'#fff2bc64';ctx.lineWidth=j%3?1:3;ctx.beginPath();for(let x=25;x<540;x+=8){const y=27+j*22+Math.sin(x/65+j)*3;if(x===25)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke()}
+ ctx.restore();circle(280,280,112,null,'#ad754f',2);circle(280,280,58,'#fff1bc66','#c78f56',2);circle(280,280,21,null,'#ab785c',2);
+ for(const y of [78,482]){
+ const active=y===(side?78:482);
+ box(98,y-21,364,42,12,active?'#bde6a0':'#c6b88c',active?'#487a48':'#ad8158');
+ circle(280,y,15,null,active?'#537f43':'#a07e55',2);
+ }
+ for(const [x,y] of holes){circle(x+1,y+3,25,'#bb8247');circle(x,y,22,'#3e271e','#805235',3);circle(x,y,15,'#2d211b')}
+ for(const p of chips){if(!p.in)continue;const [a,b,d]=palette[p.c];circle(p.x+1,p.y+3,R+1,'#61452b60');const gr=ctx.createRadialGradient(p.x-4,p.y-5,1,p.x,p.y,14);gr.addColorStop(0,a);gr.addColorStop(.8,b);gr.addColorStop(1,d);circle(p.x,p.y,R,gr,d,1.4);circle(p.x,p.y,R-3,null,'#fff9',1);if(p.c<3){ctx.fillStyle=p.c===2?'#795019':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 15px system-ui';ctx.fillText(['✿','◆','★'][p.c],p.x,p.y+1)}}
+ if(!moving&&!ended){circle(white.x,white.y,R+5,null,'#386b55',2)}
+ if(drag){const dx=white.x-drag.x,dy=white.y-drag.y,l=len(dx,dy);if(l>5){const ux=dx/l,uy=dy/l,n=Math.min(128,35+l);ctx.beginPath();ctx.setLineDash([5,6]);ctx.moveTo(white.x+19*ux,white.y+19*uy);ctx.lineTo(white.x+n*ux,white.y+n*uy);ctx.strokeStyle='#204a3d';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(white.x+n*ux,white.y+n*uy);ctx.lineTo(white.x+(n-11)*ux+5*uy,white.y+(n-11)*uy-5*ux);ctx.lineTo(white.x+(n-11)*ux-5*uy,white.y+(n-11)*uy+5*ux);ctx.closePath();ctx.fillStyle='#204a3d';ctx.fill();}}
+}
+function capture(p){if(p.c===2)earlyKing=rest(side)>0;p.in=false;p.vx=p.vy=0;shot.push(p.c)}
+function physics(){
+ const dt=1/180;
+ for(const p of chips){
+  if(!p.in)continue;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  if(holes.some(([x,y])=>len(x-p.x,y-p.y)<22)){capture(p);continue}
+  for(const q of ['x','y']){const v='v'+q;if(p[q]<32){p[q]=32;p[v]=Math.abs(p[v])*.78}if(p[q]>528){p[q]=528;p[v]=-Math.abs(p[v])*.78}}
+  const speed=len(p.vx,p.vy);const f=speed>150*dt?1-150*dt/speed:0;p.vx*=f;p.vy*=f;
+ }
+ for(let i=0;i<chips.length;i++)for(let j=i+1;j<chips.length;j++){
+  const a=chips[i],b=chips[j];if(!a.in||!b.in)continue;const dx=b.x-a.x,dy=b.y-a.y,d=len(dx,dy);
+  if(d>=R*2)continue;const nx=d?dx/d:1,ny=d?dy/d:0,over=(R*2-d)/2;
+  a.x-=nx*over;a.y-=ny*over;b.x+=nx*over;b.y+=ny*over;
+  const u=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+  if(u>0){const impulse=u*.96;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny}
+ }
+ if(chips.some(p=>p.in&&len(p.vx,p.vy)>2))quiet=0;else if(++quiet>12)finish();
+}
+function finish(){
+ moving=false;for(const p of chips)p.vx=p.vy=0;
+ if(shot.includes(2)){
+  const early=earlyKing??(rest(side)>0);const win=early?1-side:side;ended=true;el('winner').textContent=(win?'💧 あお':'🌸 あか')+' のかち！';
+  notice=early?'色チップが残っているうちに、黄色が入ったよ。':'自分の色を全部入れて、黄色も入れたよ！';
+  el('why').textContent=notice;el('pop').hidden=false;el('again').focus();hud();return;
+ }
+ const own=shot.includes(side),fell=shot.includes(3); const keep=own&&!fell;
+ if(!keep)side=1-side;
+ notice=keep?(rest(side)?'入った！ もう１回！':'ぜんぶ入った！ 次は黄色のスターだよ。'):fell?'白も穴に入ったよ。こうたい！':'こうたい！ 白を引いてね。';
+ place();hud();
+}
+function frame(time){if(moving){acc+=Math.min(.045,(time-(stamp||time))/1000);while(acc>=1/180&&moving){physics();acc-=1/180}paint()}stamp=time;requestAnimationFrame(frame)}
+function point(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*S/r.width,y:(e.clientY-r.top)*S/r.height}}
+cv.addEventListener('pointerdown',e=>{
+ if(moving||ended||drag||e.button>0)return;
+ const p=point(e);
+ if(len(p.x-white.x,p.y-white.y)>27){
+  if(!opening[side]&&Math.abs(p.y-(side?78:482))<=20&&p.x>=110&&p.x<=450&&!chips.some(c=>c!==white&&c.in&&len(c.x-p.x,c.y-white.y)<2*R+2)){place(p.x);paint()}
+  return;
+ }
+ drag={id:e.pointerId,x:white.x,y:white.y,ox:p.x-white.x,oy:p.y-white.y};cv.setPointerCapture(e.pointerId);e.preventDefault()
+});
+cv.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const p=point(e);drag.x=p.x-drag.ox;drag.y=p.y-drag.oy;el('power').value=Math.min(100,len(drag.x-white.x,drag.y-white.y)/1.05);paint()});
+cv.addEventListener('pointerup',e=>{
+ if(drag?.id!==e.pointerId)return;const p=point(e),dx=white.x-(p.x-drag.ox),dy=white.y-(p.y-drag.oy),mag=len(dx,dy);drag=null;el('power').value=0;
+ if(mag>=5){const v=clamp(mag*8.4,95,870);white.vx=dx/mag*v;white.vy=dy/mag*v;opening[side]=false;shot=[];earlyKing=null;acc=quiet=0;moving=true;notice='ころころ…';hud()}paint()
+});
+const cancel=e=>{if(drag?.id===e.pointerId){drag=null;el('power').value=0;paint()}};
+cv.addEventListener('pointercancel',cancel);cv.addEventListener('lostpointercapture',cancel);
+el('reset').addEventListener('click',init);el('again').addEventListener('click',init);init();requestAnimationFrame(frame);
+</script>
