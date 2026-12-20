@@ -18,7 +18,7 @@ main{align-items:start}.game-title{display:flex;align-items:center;justify-conte
 <section><div class="scores"><div class="team">🌸 あか<br><strong id="nr">10</strong> まい</div><div class="team blue"><span id="blue-label">💧 あお</span><br><strong id="nb">10</strong> まい</div></div>
 <div id="status" class="card" role="status" aria-live="polite"><div class="modes" aria-label="対戦モード"><button id="versus" aria-pressed="true">ふたり</button><button id="solo" aria-pressed="false">ひとり 🤖</button></div><label id="difficulty-row" class="controls" hidden>コンピューターのつよさ
 <select id="difficulty"><option value="easy" selected>🌱 やさしい</option><option value="normal">🌿 ふつう</option><option value="hard">🌳 つよい</option></select></label><p id="turn"></p><p id="hint"></p><div id="stage-row" class="stage-row"><span id="step"></span><button type="button" id="reposition" hidden>白をおきなおす</button></div><progress id="power" value="0" max="100" aria-label="はじく強さ"></progress></div>
-<details class="card"><summary>あそびかた</summary><p>① ２回目からは、盤の手前の帯で白を動かし、手前の四角い範囲の中で指をはなそう。<br>② 置いた白を、ねらう向きと反対に引いてはなすと、とぶよ。はじめの一打だけはまんなかから。<br>③ 自分の色を入れるともう１回。白も穴に落ちたら交代。相手の色が落ちたら相手の取り分。<br>④ 自分の色を全部入れたら、最後に黄色を入れよう。早く黄色を入れると負けだよ。</p><p>「ひとり」は青がコンピューター。「ふたり」は１台で交代して遊びます。モードを変えると最初からになります。</p></details><button id="reset" aria-label="初めからやり直す">↻ はじめから</button></section></main><footer class="game-title"><h1>🌿 森のオニム</h1><span>おはじき対戦 · 児童館ルール</span></footer>
+<details class="card"><summary>あそびかた</summary><p>① ２回目からは、盤の手前の帯で白を動かし、手前の四角い範囲の中で指をはなそう。<br>② 置いた白を、ねらう向きと反対に引いてはなすと、とぶよ。はじめの一打だけはまんなかから。<br>③ 自分の色を入れるともう１回。白も穴に落ちたら交代。相手の色が落ちたら相手の取り分。<br>④ 自分の色を全部入れたら、最後に黄色を入れよう。早く黄色を入れると負けだよ。</p><p>「ひとり」は青がコンピューター。「ふたり」は交代すると盤が回り、打つ人の白チップが手前に来ます。モードを変えると最初からになります。</p></details><button id="reset" aria-label="初めからやり直す">↻ はじめから</button></section></main><footer class="game-title"><h1>🌿 森のオニム</h1><span>おはじき対戦 · 児童館ルール</span></footer>
 <div id="pop" hidden><div><span class="badge">🌟 ゲームおわり 🌟</span><h2 id="winner"></h2><p id="why"></p><button class="primary" id="again">もういっかい</button></div></div>
 <script>
 'use strict';
@@ -31,6 +31,7 @@ const pocket=(x,y)=>Math.min(x-W,S-W-x)+Math.min(y-W,S-W-y)<=D-5;
 let chips,white,side,opening,moving,ended,drag,shot,quiet,stamp,acc,notice,earlyKing,phase,placing;
 let mode="human", cpuTimer=0, level="easy";
 const minX=Math.ceil(W+D+R),maxX=S-minX,homeY=()=>side?mark:S-mark;
+const flipped=()=>mode==='human'&&side===1;
 const canPlace=()=>!moving&&!ended&&!opening[side]&&!(mode==="cpu"&&side===1);
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), len=(x,y)=>Math.hypot(x,y);
 function disc(x,y,c){return {x,y,c,vx:0,vy:0,in:true}}
@@ -66,6 +67,7 @@ function hud(){el('nr').textContent=rest(0);el('nb').textContent=rest(1);el('tur
 function circle(x,y,r,fill,stroke,w=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}}
 function box(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
 function paint(){
+ const turned=flipped();cv.dataset.view=turned?'blue':'red';ctx.save();if(turned){ctx.translate(S,S);ctx.rotate(Math.PI)}
  const wood=ctx.createLinearGradient(0,0,S,S);wood.addColorStop(0,'#f8deb2');wood.addColorStop(1,'#e5b579');
  box(0,0,S,S,8,'#583b2a');box(4,4,S-8,S-8,6,'#e1af7e');box(W,W,S-2*W,S-2*W,1,wood,'#795236');
  const line=(x1,y1,x2,y2,c,w=2)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()};
@@ -87,6 +89,7 @@ function paint(){
  if(!moving&&!ended){circle(white.x,white.y,R+5,null,'#386b55',2)}
  if(placing){const yy=white.y+(side?47:-47);ctx.beginPath();ctx.setLineDash([4,4]);ctx.moveTo(white.x,white.y);ctx.lineTo(white.x,yy);ctx.strokeStyle='#397956';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);circle(white.x,yy+2,R+6,'#486d5855');circle(white.x,yy,R+5,'#fffef2','#3e7456',2);circle(white.x,yy,R,null,'#a8ba9b',1);}
  if(drag){const dx=white.x-drag.x,dy=white.y-drag.y,l=len(dx,dy);if(l>5){const ux=dx/l,uy=dy/l,n=Math.min(128,35+l);ctx.beginPath();ctx.setLineDash([5,6]);ctx.moveTo(white.x+19*ux,white.y+19*uy);ctx.lineTo(white.x+n*ux,white.y+n*uy);ctx.strokeStyle='#204a3d';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(white.x+n*ux,white.y+n*uy);ctx.lineTo(white.x+(n-11)*ux+5*uy,white.y+(n-11)*uy-5*ux);ctx.lineTo(white.x+(n-11)*ux-5*uy,white.y+(n-11)*uy+5*ux);ctx.closePath();ctx.fillStyle='#204a3d';ctx.fill();}}
+ ctx.restore();
 }
 function capture(p){if(p.c===2)earlyKing=rest(side)>0;p.in=false;p.vx=p.vy=0;shot.push(p.c)}
 function integrate(pieces,onPocket){
@@ -173,7 +176,7 @@ function cpuPlay(){
 }
 function frame(time){if(moving){acc+=Math.min(.045,(time-(stamp||time))/1000);while(acc>=1/180&&moving){physics();acc-=1/180}paint()}stamp=time;requestAnimationFrame(frame)}
 const pullStrength=worldDistance=>clamp(worldDistance*cv.getBoundingClientRect().width/S/34,0,1);
-function point(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*S/r.width,y:(e.clientY-r.top)*S/r.height}}
+function point(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*S/r.width,y=(e.clientY-r.top)*S/r.height;return flipped()?{x:S-x,y:S-y}:{x,y}}
 cv.addEventListener('pointerdown',e=>{
  if(moving||ended||(mode==='cpu'&&side===1)||drag||placing||e.button>0)return;
  const p=point(e);
