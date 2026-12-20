@@ -60,7 +60,7 @@ function followPlacement(p){
  const d=side?1:-1, {loY,hiY}=placementBounds();
  const viewUnit=S/cv.getBoundingClientRect().width;
  placing.fx=p.x;
- placing.fy=p.y+d*56*viewUnit;
+ placing.fy=p.y+d*104*viewUnit;
  const predicted=clamp(p.y-placing.oy,loY,hiY),gap=10*S/cv.getBoundingClientRect().width;
  placing.valid=d*(predicted-p.y)>=gap&&moveWhite(p.x-placing.ox,predicted)&&d*(white.y-p.y)>=gap;
  paint();
