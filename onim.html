@@ -58,10 +58,9 @@ function moveWhite(x,y){
 function followPlacement(p){
  if(!placing)return;
  const d=side?1:-1, {loY,hiY}=placementBounds();
- if(placing.previewDir===undefined)placing.previewDir=p.x<S*.65?1:-1;
  const viewUnit=S/cv.getBoundingClientRect().width;
- placing.fx=p.x-placing.ox+placing.previewDir*Math.min(36,17*viewUnit);
- placing.fy=p.y-placing.oy*.82;
+ placing.fx=p.x;
+ placing.fy=p.y+d*56*viewUnit;
  const predicted=clamp(p.y-placing.oy,loY,hiY),gap=10*S/cv.getBoundingClientRect().width;
  placing.valid=d*(predicted-p.y)>=gap&&moveWhite(p.x-placing.ox,predicted)&&d*(white.y-p.y)>=gap;
  paint();
@@ -101,8 +100,8 @@ function paint(){
   const x=clamp(placing.fx,R+1,S-R-1),y=clamp(placing.fy,R+1,S-R-1);
   if(placing.valid){circle(white.x,white.y,R+9,'#e8ffceaa','#246b4d',2.6);
   circle(white.x,white.y,R,null,'#fffcec',2);}
-  if(placing.valid&&len(x-white.x,y-white.y)>R+8){
-   ctx.beginPath();ctx.setLineDash([4,4]);ctx.moveTo(white.x,white.y);ctx.lineTo(x,y);ctx.strokeStyle='#246b4d';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+  if(placing.valid&&Math.abs(x-white.x)<1&&Math.abs(y-white.y)>R+8){
+   ctx.beginPath();ctx.setLineDash([4,4]);ctx.moveTo(white.x,white.y);ctx.lineTo(white.x,y);ctx.strokeStyle='#246b4d';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
   }
   circle(x+2,y+4,R+3,'#1b442e55');
   circle(x,y,R+2,placing.valid?'#fffef4':'#fff9','#2f6951',2);
