@@ -18,7 +18,7 @@ main{align-items:start}.game-title{display:flex;align-items:center;justify-conte
 <section><div class="scores"><div class="team">🌸 あか<br><strong id="nr">10</strong> まい</div><div class="team blue"><span id="blue-label">💧 あお</span><br><strong id="nb">10</strong> まい</div></div>
 <div id="status" class="card" role="status" aria-live="polite"><div class="modes" aria-label="対戦モード"><button id="versus" aria-pressed="true">ふたり</button><button id="solo" aria-pressed="false">ひとり 🤖</button></div><label id="difficulty-row" class="controls" hidden>コンピューターのつよさ
 <select id="difficulty"><option value="easy" selected>🌱 やさしい</option><option value="normal">🌿 ふつう</option><option value="hard">🌳 つよい</option></select></label><p id="turn"></p><p id="hint"></p><div id="stage-row" class="stage-row"><span id="step"></span><button type="button" id="reposition" hidden>白をおきなおす</button></div><progress id="power" value="0" max="100" aria-label="はじく強さ"></progress></div>
-<details class="card"><summary>あそびかた</summary><p>① ２回目からは、盤の手前の帯で白を動かし、手前の四角い範囲の中で指をはなそう。<br>② 置いた白を、ねらう向きと反対に引いてはなすと、とぶよ。はじめの一打だけはまんなかから。<br>③ 自分の色を入れるともう１回。白も穴に落ちたら交代。相手の色が落ちたら相手の取り分。<br>④ 自分の色を全部入れたら、最後に黄色を入れよう。早く黄色を入れると負けだよ。</p><p>「ひとり」は青がコンピューター。「ふたり」は交代すると盤が回り、打つ人の白チップが手前に来ます。モードを変えると最初からになります。</p></details><button id="reset" aria-label="初めからやり直す">↻ はじめから</button></section></main><footer class="game-title"><h1>🌿 森のオニム</h1><span>おはじき対戦 · 児童館ルール</span></footer>
+<details class="card"><summary>あそびかた</summary><p>① ２回目からは、盤の手前の帯で白を動かし、手前の四角い範囲の中で指をはなそう。<br>② 置いた白を、ねらう向きと反対に引いてはなすと、とぶよ。引いた指を白の近くに戻すと、はなさず置き直せるよ。はじめの一打だけはまんなかから。<br>③ 自分の色を入れるともう１回。白も穴に落ちたら交代。相手の色が落ちたら相手の取り分。<br>④ 自分の色を全部入れたら、最後に黄色を入れよう。早く黄色を入れると負けだよ。</p><p>「ひとり」は青がコンピューター。「ふたり」は交代すると盤が回り、打つ人の白チップが手前に来ます。モードを変えると最初からになります。</p></details><button id="reset" aria-label="初めからやり直す">↻ はじめから</button></section></main><footer class="game-title"><h1>🌿 森のオニム</h1><span>おはじき対戦 · 児童館ルール</span></footer>
 <div id="pop" hidden><div><span class="badge">🌟 ゲームおわり 🌟</span><h2 id="winner"></h2><p id="why"></p><button class="primary" id="again">もういっかい</button></div></div>
 <script>
 'use strict';
@@ -188,15 +188,37 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);moveWhite(p.x-placing.ox,p.y-placing.oy);hud();e.preventDefault();return;
  }
  if(!near||phase==='place')return;
- drag={id:e.pointerId,x:white.x,y:white.y,ox:p.x-white.x,oy:p.y-white.y};cv.setPointerCapture(e.pointerId);e.preventDefault()
+ drag={id:e.pointerId,x:white.x,y:white.y,ox:p.x-white.x,oy:p.y-white.y,pulled:false};cv.setPointerCapture(e.pointerId);e.preventDefault()
 });
-cv.addEventListener('pointermove',e=>{if(placing?.id===e.pointerId){const pos=point(e);moveWhite(pos.x-placing.ox,pos.y-placing.oy);return}if(drag?.id!==e.pointerId)return;const p=point(e);drag.x=p.x-drag.ox;drag.y=p.y-drag.oy;el('power').value=Math.round(pullStrength(len(drag.x-white.x,drag.y-white.y))*100);paint()});
+function returnToPlace(p){
+ if(!drag?.pulled||!canPlace())return false;
+ const l=len(p.x-drag.ox-white.x,p.y-drag.oy-white.y);
+ if(pullStrength(l)>.26)return false;
+ placing={id:drag.id,fromX:white.x,fromY:white.y,prior:'aim',ox:p.x-white.x,oy:p.y-white.y};
+ drag=null;phase='place';el('power').value=0;
+ notice='置き直せるよ。白を動かして、指をはなそう。';hud();paint();return true;
+}
+cv.addEventListener('pointermove',e=>{
+ const p=point(e);
+ if(placing?.id===e.pointerId){moveWhite(p.x-placing.ox,p.y-placing.oy);return}
+ if(drag?.id!==e.pointerId)return;
+ if(returnToPlace(p))return;
+ drag.x=p.x-drag.ox;drag.y=p.y-drag.oy;
+ const power=pullStrength(len(drag.x-white.x,drag.y-white.y));
+ if(power>.49&&!drag.pulled){
+  drag.pulled=true;
+  if(canPlace())document.querySelector('.pull-tip').textContent='置き直すなら、指を白の近くに戻そう';
+ }
+ el('power').value=Math.round(power*100);paint()
+});
 cv.addEventListener('pointerup',e=>{
  if(placing?.id===e.pointerId){const pos=point(e);moveWhite(pos.x-placing.ox,pos.y-placing.oy);placing=null;phase='aim';notice='場所が決まったよ。白を引いて、はなそう！';hud();paint();return}
- if(drag?.id!==e.pointerId)return;const p=point(e),dx=white.x-(p.x-drag.ox),dy=white.y-(p.y-drag.oy),mag=len(dx,dy);drag=null;el('power').value=0;
+ if(drag?.id!==e.pointerId)return;const p=point(e);
+ if(returnToPlace(p)){placing=null;notice='白をもう一度動かして、場所を決めよう。';hud();paint();return}
+ const dx=white.x-(p.x-drag.ox),dy=white.y-(p.y-drag.oy),mag=len(dx,dy);drag=null;el('power').value=0;
  if(pullStrength(mag)>=.10){const v=95+775*Math.pow(pullStrength(mag),1.35);launch(dx/mag*v,dy/mag*v)}paint()
 });
-const cancel=e=>{if(placing?.id===e.pointerId){place(placing.fromX,placing.fromY);phase=placing.prior;placing=null;hud();paint()}if(drag?.id===e.pointerId){drag=null;el('power').value=0;paint()}};
+const cancel=e=>{if(placing?.id===e.pointerId){place(placing.fromX,placing.fromY);phase=placing.prior;placing=null;hud();paint()}if(drag?.id===e.pointerId){drag=null;el('power').value=0;hud();paint()}};
 cv.addEventListener('pointercancel',cancel);cv.addEventListener('lostpointercapture',cancel);
 el('solo').addEventListener('click',()=>{if(mode!=='cpu'){mode='cpu';init()}});el('versus').addEventListener('click',()=>{if(mode!=='human'){mode='human';init()}});el('difficulty').addEventListener('change',e=>{level=e.target.value}); el('reposition').addEventListener('click',()=>{if(!canPlace())return;phase='place';notice='白を手前の四角の中で動かして、指をはなそう。';hud();paint()});el('reset').addEventListener('click',init);el('again').addEventListener('click',init);init();requestAnimationFrame(frame);
 </script>
