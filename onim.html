@@ -58,9 +58,12 @@ function moveWhite(x,y){
 function followPlacement(p){
  if(!placing)return;
  const d=side?1:-1, {loY,hiY}=placementBounds();
- placing.fx=p.x-placing.ox;placing.fy=p.y-placing.oy*.42;
+ if(placing.previewDir===undefined)placing.previewDir=p.x<S*.65?1:-1;
+ const viewUnit=S/cv.getBoundingClientRect().width;
+ placing.fx=p.x-placing.ox+placing.previewDir*Math.min(36,17*viewUnit);
+ placing.fy=p.y-placing.oy*.82;
  const predicted=clamp(p.y-placing.oy,loY,hiY),gap=10*S/cv.getBoundingClientRect().width;
- placing.valid=d*(predicted-p.y)>=gap&&moveWhite(placing.fx,predicted)&&d*(white.y-p.y)>=gap;
+ placing.valid=d*(predicted-p.y)>=gap&&moveWhite(p.x-placing.ox,predicted)&&d*(white.y-p.y)>=gap;
  paint();
 }
 function init(){
