@@ -82,6 +82,19 @@ a{color:var(--deep);text-underline-offset:3px}
 .pip.twin span{width:17px;height:24px;line-height:1.2;font-size:13px}
 .dice-link{width:100%;background:var(--wash);color:var(--deep);border:0;margin-top:14px;min-height:48px;font-size:15px}
 .dice-link svg:last-child{margin-left:auto;width:18px}
+.study{display:flex;gap:8px}
+.study button{padding-inline:8px}
+.study .dice-link+button{width:46%;flex-shrink:0;background:#fff1bf;color:#63480d}
+.calcfields{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.calcfields label{flex:auto;display:flex;align-items:center;font-size:14px;gap:6px}
+.calcfields select{flex:1;min-width:66px;padding-inline:6px}
+.calcResult{margin:15px 0}
+.mathrows{display:grid;grid-template-columns:1.1fr .65fr 1fr 1fr;gap:0 3px;align-items:center;text-align:center;background:#eff7f6;border-radius:12px;padding:9px 6px;font-size:clamp(12px,3.3vw,15px)}
+.mathrows>b{font-size:.9em}
+.mathrows>span,.mathrows>strong{padding-top:9px}
+.mathrows>strong{color:#006c61}
+.mathrows small{grid-column:1/-1;border-bottom:1px dashed #b0c9c7;padding:0 0 4px;font-size:12px}
+.bits+.switch,.calcResult+.warning{margin-top:10px}
 .startbar{margin-top:22px;padding:15px 22px;border-radius:21px}
 .order{gap:20px}.order button{min-width:64px}
 .startbar .primary{min-width:43%;font-size:18px}
@@ -688,6 +701,131 @@ const Notebook = (() => {
       '進化チャンス！':'専用のサイコロ・続きの番を確認','ハイドロアンガー':'残りHPを確認',
       'ふわふわひこう':'確定した向きを確認','パワフルスチール':'先攻初回の加算に注意'})[name]||'向きと効果はカードで確認';
   }
+
+  // 実物の計算用。印刷物から本文や図柄を使わず、同名でも商品ごとに係数を分ける。
+  // 手番を進めず、出目・向き・残りHPの入力値から1回分の算術だけを返す。
+  const postures=['立ち','逆立ち','あおむけ','うつぶせ','左向き','右向き'];
+  const poses=['立','逆','仰','伏','左','右'];
+  const columns=new Map();
+  function amounts(id,defs) {
+    const k=kits[id], pool=k.list||[...k.a,...k.b];
+    for(const [name,mask,extra,options={}] of defs) {
+      const m=pool.find(m=>m.name===name);
+      if(!m||columns.has(m))throw Error('ワザの対応を確認してください');
+      columns.set(m,{mask,extra,...options});
+    }
+  }
+  const sidePose='立左右',up='立仰',flat='立仰伏',near='立仰左右',far='逆伏',down='逆仰伏';
+  amounts('S01',[
+    ['つるのムチ',flat,20],['はっぱカッター',sidePose,20],['とつげき',up,40,{hurt:far,loss:30}],
+    ['ギガドレイン',sidePose,0,{gain:40}],['アシッドボム',sidePose,20]
+  ]);
+  amounts('S02',[
+    ['ひのこ',up,30],['ほのおのキバ',flat,30],['フレアストーム',sidePose,10,{per:'炎'}],
+    ['かみなりパンチ',near,20],['メタルクロー','立',40]
+  ]);
+  amounts('S03',[
+    ['みずでっぽう','立伏',20],['からにこもる','伏',0,{gain:30,guard:20}],
+    ['みずのはどう',sidePose,20],['シェルアタック',flat,0,{moreGuard:20}],
+    ['バブルこうせん',flat,0,{otherDice:-1}],['ハイドロアンガー',flat,60,{limit:40}],['マッドショット',sidePose,30]
+  ]);
+  amounts('S04',[
+    ['かじる',up,30],['でんきショック',near,20],['10まんボルト',sidePose,30,{missDice:-2}],
+    ['かみなり','立',60],['ボルテッカー',flat,40,{loss:30}],['アイアンテール',sidePose,0,{moreGuard:10}]
+  ]);
+  amounts('S05',[
+    ['しっぽではたく',sidePose,10],['たいあたり',near,20],['とっしん',up,20,{hurt:far,loss:20}],
+    ['はねまわる','立',0,{direct:[70,20,40,40,20,20]}],['ぜんりょくダッシュ',flat,40],
+    ['あまえる',near,0,{otherDice:-2}],['かみつく',sidePose,20]
+  ]);
+  amounts('S06',[
+    ['ねんりき',sidePose,20],['サイケこうせん','立逆',30],['バリアー',up,0,{guard:20,moreGuard:30}],
+    ['サイコショット','立逆仰伏',20]
+  ]);
+  amounts('S07',[
+    ['ガスでつつむ',sidePose,10],['ホロウショット',flat,20],['ヘドロばくだん',near,20],['サイコウェーブ','立',40]
+  ]);
+  amounts('S08',[
+    ['ビーム',up,20],['コメットパンチ',up,40],['ストレートスタンプ',flat,20],
+    ['だいばくはつ','立',0,{loss:120,hurt:'逆仰伏左右'}]
+  ]);
+  amounts('S09',[
+    ['キック',flat,10],['はどうナックル',flat,30,{limit:80}],['まわしげり',sidePose,30],
+    ['オーラづき',near,0,{limit:80,moreGuard:20}],['はどうだん',flat,50,{limit:40}],['メタルクロー','立',40]
+  ]);
+  amounts('S10',[
+    ['つつく',up,20],['はねやすめ',sidePose,0,{heal:20,gain:20}],['つばめがえし',up,20]
+  ]);
+  amounts('S11',[
+    ['ツメできりさく',sidePose,20],['たたきつぶす',flat,30],['ドラゴンブラスト',flat,40],
+    ['スケイルプレス',up,0,{moreGuard:50}],['しんそく','立',40]
+  ]);
+  amounts('T01a',[
+    ['つのでたたく',sidePose,30],['かわらわり',up,20],['とつげき',up,20,{hurt:far,loss:20}],
+    ['ひっさつばさみ','立',80],['じごくぐるま','立逆仰伏',30,{loss:20}]
+  ]);
+  amounts('T01b',[
+    ['ほのおのつばさ',up,30,{hurt:'左右',loss:20}],['ねっぷう',sidePose,20],
+    ['フレアドライブ',flat,40,{hurt:'逆左右',loss:40}],['ぼうふう','立',60],['ヒートブレス',up,40,{hurt:far,loss:30}]
+  ]);
+  amounts('T01c',[
+    ['ブリザードストーム',near,30],['はねやすめ',sidePose,0,{heal:20,gain:20}],
+    ['フリーズダイブ',up,20],['アイスショット',sidePose,20]
+  ]);
+  amounts('T01d',[
+    ['でんじフラッシュ',up,30],['でんきショック',near,10],['つばめがえし',up,20],
+    ['バリバリウイング',sidePose,40],['エレキアロー','立',40],['ほうでん',flat,20]
+  ]);
+  amounts('T01e',[
+    ['いわおとし',up,30],['ぶつかる',flat,10],['いわなだれ',sidePose,20],
+    ['ワイルドタックル',up,20,{hurt:'逆伏左右',loss:20}]
+  ]);
+  amounts('T01f',[
+    ['ベトベトなげ',sidePose,20],['ベノムパンチ',up,30],['ヘドロタックル',sidePose,40,{hurt:down,loss:20}]
+  ]);
+  amounts('T02a',[
+    ['たきのぼり',flat,20],['かげうち',up,30],['みずでっぽう',up,20],
+    ['かすみぎり','立',40],['くさわけ',up,30],['けたぐり',sidePose,20]
+  ]);
+  amounts('T02b',[
+    ['たたく',up,20],['メタルクロー','立',40],['どつく',sidePose,10],['ドレインキッス',up,30,{heal:10}],
+    ['なきわめく',near,30],['ワイルドスタンプ',sidePose,50,{hurt:down,loss:30}],['ワンダーインパクト',flat,60]
+  ]);
+  amounts('T02c',[
+    ['ツメでひっかく',flat,10],['こごえるかぜ',up,20],['ダーククロー','立',30],
+    ['あくのはどう',up,30],['サイケこうせん',up,20]
+  ]);
+  amounts('T02d',[
+    ['メタルクロー','立',30],['はがねのずつき',sidePose,20],['とつげき',up,40,{hurt:far,loss:40}],
+    ['ぶつかる',near,10],['アイアンヘッド',flat,20],['れいとうパンチ',sidePose,20]
+  ]);
+  amounts('T02e',[
+    ['げきりんランページ',up,60],['ドラゴンフレイム',sidePose,30,{hurt:down,loss:30}],
+    ['たつまき',near,10],['ドラゴンクロー',up,30],['ドラゴンテール',sidePose,20],
+    ['ドラゴンバースト',up,20,{per:'雷'}],['かみなり','立',60]
+  ]);
+  amounts('T02f',[
+    ['はたく','立',40],['まるまるアタック','立',50],['ドレインビンタ','立',0,{gain:50}],
+    ['シャドーボール',up,30],['ひらてうち','立',40],['タマゴうみ','立',0,{heal:20,gain:120}],['ぶちかます','立',60]
+  ]);
+  function receipt(m,dice,faces,pose,{hp=120,target=120,weak='',reduce=0}={}) {
+    const rule=columns.get(m);
+    if(!rule) return null;
+    if(!poses[pose]||!Number.isInteger(pose)||!Array.isArray(faces)||dice.length!==faces.length ||
+      !dice.every((d,j)=>d.includes(faces[j]))) throw Error('向きと出目を確認してください');
+    if(!enough(m.cost,faces)) return {ok:false,damage:0,self:hp,other:target};
+    const mark=poses[pose],apply=rule.mask.includes(mark)&&hp<=(rule.limit??120);
+    const base=rule.direct?.[pose]??m.value;
+    const bonus=apply?rule.extra*(rule.per?copies(faces.join(''),rule.per):1):0;
+    const plus=base>0&&m.type===weak?20:0;
+    const damage=Math.max(0,base+bonus+plus-reduce);
+    const loss=(!rule.hurt||rule.hurt.includes(mark))?(rule.loss||0):0;
+    const heal=Math.min(120-hp,(rule.heal||0)+(apply?rule.gain||0:0));
+    const shield=(rule.guard||0)+(apply?rule.moreGuard||0:0);
+    return {ok:true,base,bonus,plus,damage,loss,heal,shield,ownDice:apply?0:rule.missDice||0,
+      otherDice:apply?rule.otherDice||0:0,self:Math.max(0,hp+heal-loss),other:Math.max(0,target-damage)};
+  }
+  const worksheet={postures,receipt,supports:m=>columns.has(m),size:columns.size};
   const maximum=stage=>120+30*stage;
   function fresh(first) {
     return {turn:first,number:1,hp:[120,120],stage:[0,0],previous:['','']};
@@ -849,7 +987,7 @@ const Notebook = (() => {
   }
   const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles};
 
-  return {kits,puzzle,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
+  return {kits,puzzle,worksheet,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
     maximum,fresh,rowsFor,tips,advice,record,reminder,winner};
 })();
 </script>
@@ -928,7 +1066,7 @@ const Notebook = (() => {
     noticeTimer=setTimeout(()=>{notice.textContent=''},2800);
   }
   $('#top').innerHTML=`<div class="brand"><span class="logo">${cube('#ffcf50',3)}</span><div><h1>ダイス作戦ノート</h1><small>プラコロ用　・　非公式</small></div></div>
-    <div class="switch pages"><button data-act="page" data-key="digital" aria-pressed="true">画面で対戦</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="help" data-act="help">${symbols.help}使い方</button>`;
+    <div class="switch pages"><button data-act="page" data-key="digital" aria-pressed="true">簡易対戦</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="help" data-act="help">${symbols.help}使い方</button>`;
   function moveSummary(m,dice) {
     const o=odds(m.cost,dice);
     const manual=digital && !puzzle.useful(m);
@@ -947,7 +1085,8 @@ const Notebook = (() => {
       <div class="summary-title"><strong>ワザ 4枚</strong><small>${k.steps?'進化前 ・ ':''}エネがそろう確率</small></div>
       ${rowsFor(p,0).map(m=>moveSummary(m,p.dice.slice(0,3))).join('')}
       ${digital&&!k.steps&&usable<4?`<p class="warning">この組み合わせで出せるワザは${usable}枚です。「組みかえ」でワザや手持ちを見直せます。</p>`:''}
-      <button class="dice-link" data-act="dice" data-key="${i}">${symbols.dice}ダイス${p.dice.length}個を見る・試す${symbols.arrow}</button>
+      <div class="study"><button class="dice-link" data-act="dice" data-key="${i}">${symbols.dice}ダイス${p.dice.length}個を見る</button>
+        ${!k.steps?`<button class="dice-link" data-act="math" data-key="${i}">1手の試算 ${symbols.arrow}</button>`:''}</div>
     </article>`;
   }
   function setup() {
@@ -1067,6 +1206,66 @@ const Notebook = (() => {
       }).join('')}<p>キャラコロの向きや特殊な効果は実物で確認します。</p>`;
   }
 
+
+  // 1手の数値を見比べる独立した計算欄。記録や対戦中のHP・手番を書き換えない。
+  let desk;
+  const math=Notebook.worksheet;
+  function openDesk(i,fromBook=false) {
+    const p=plans[i], cfg=p.cfg, other=plans[1-i];
+    if(kits[cfg.id].steps) return;
+    const list=fromBook?[choice.m]:rowsFor(p,0);
+    const index=list.findIndex(math.supports);
+    const ids=fromBook?choice.which.slice():[0,1,2];
+    desk={i,list,index,ids,fromBook,p,values:[],manual:fromBook,
+      stats:{hp:fromBook?entry.hp[i]:120,target:fromBook?entry.hp[1-i]:120,
+        weak:kits[other.cfg.id].weak,reduce:fromBook?opts.guard:0}};
+    viewDesk(false);
+  }
+  function viewDesk(same=true) {
+    const {i,list,index,ids,p,fromBook,stats,values,manual}=desk;
+    const m=list[index], dice=ids.map(j=>p.dice[j]), ready=m&&dice.every((d,j)=>d.includes(values[j]));
+    const skip=list.filter(m=>!math.supports(m));
+    const numbers=k=>Array.from({length:12},(_,i)=>10+i*10).map(h=>`<option${toggle(h===stats[k])}>${h}</option>`).join('');
+    const result=()=>{
+      if(!ready)return '<p class="warning">使うダイスの出目を全部入れてね。</p>';
+      const table=math.postures.map((pose,j)=>math.receipt(m,dice,values,j,stats));
+      if(!table[0].ok)return '<p class="warning">エネが足りません。向きの追加分はなく、HPはそのままです。</p>';
+      return `<div class="mathrows"><b>向き</b><b>攻撃</b><b>自分のHP</b><b>相手のHP</b>
+        ${table.map((r,k)=>{
+          const notes=[];
+          if(r.bonus)notes.push('向きで＋'+r.bonus);
+          if(r.plus)notes.push('弱点＋20');
+          if(r.heal)notes.push('回復'+r.heal);
+          if(r.loss)notes.push('反動'+r.loss);
+          if(r.shield)notes.push('次に受ける分を'+r.shield+'軽減');
+          if(r.ownDice)notes.push('次の自分は'+Math.abs(r.ownDice)+'個減');
+          if(r.otherDice)notes.push('次の相手は'+Math.abs(r.otherDice)+'個減');
+          return `<span>${math.postures[k]}</span><strong>${r.damage}</strong><span>${r.self}</span><span>${r.other}</span>
+            ${notes.length?`<small>${notes.join(' ・ ')}</small>`:''}`;
+        }).join('')}</div><p>エネがそろいました。実物の向きの行を見てね。次の番の効果は表示だけです。</p>`;
+    };
+    const form=!m?'':`<div class="summary-title"><h3>${m.name}</h3>${cost(m)}${explainOdds(odds(m.cost,dice))}</div>
+        <small>右端はエネがそろう確率。向きによる追加分は下で比べられます。</small>
+        ${fromBook?'':`<div class="calcfields">
+          <label>自分のHP<select data-input="hpcalc" data-key="hp">${numbers('hp')}</select></label>
+          <label>相手のHP<select data-input="hpcalc" data-key="target">${numbers('target')}</select></label></div>`}
+        <p>相手の弱点 ${pip(stats.weak)}　${stats.reduce?'受ける側の軽減 '+stats.reduce:''}</p>
+        ${fromBook?`<p>実際に振った${ids.length}個のダイスを確認。番号が違うときは選び直してね。</p>`:
+          `<div class="hintline"><b>エネコロ ${ids.length}個</b>${pick('mathcount',ids.length,[[2,'先攻初回'],[3,'通常']])}</div>`}
+        ${ids.length===2?`<div class="bits">${p.dice.map((d,j)=>`<button data-act="mathomit" data-key="${j}" aria-pressed="${!ids.includes(j)}">${j+1}番を外す</button>`).join('')}</div>`:''}
+        ${!fromBook?pick('mathmode',manual?'input':'sample',[['sample','試し振り'],['input','出目を入力']]):''}
+        ${manual?dice.map((d,j)=>`<div class="manualrow"><b>${ids[j]+1}</b>${[...new Set(d)].map(f=>`<button data-act="mathface" data-key="${j}.${f}" aria-pressed="${values[j]===f}">${pip(f)}</button>`).join('')}</div>`).join(''):
+          `<div class="tray">${ids.map((id,j)=>`<div><small>${id+1}番</small>${values[j]?pip(values[j]):'？'}</div>`).join('')}</div>
+           <button class="quiet wide" data-act="mathroll">${symbols.dice} ${ids.length}個で試す</button>`}
+        <section aria-live="polite" class="calcResult">${result()}</section>`;
+    showSheet(`1手の試算　${m?.name||side(i)}`,`
+      ${!fromBook&&m?`<label class="field">先に1枚えらぶ<select data-input="mathmove">
+        ${list.map((x,j)=>`<option value="${j}"${toggle(index===j)}${off(!math.supports(x))}>${x.name}${math.supports(x)?'':'（対象外）'}</option>`).join('')}</select></label>`:''}
+      ${form}
+      ${skip.length?`<p class="warning">試算の対象外　${skip.map(x=>x.name).join('、')}。実物のカードで確認してください。</p>`:''}
+      <small>1回の数値だけを比較します。向きの確率、相手の特殊効果や複数手の処理は含めません。対戦や記録のHPには反映しません。</small>`,
+      `<button class="primary" data-act="${fromBook?'mathreturn':'close'}">${fromBook?'記入に戻る':'とじる'}</button>`,same);
+  }
   let draft, temporary, historyOpen=false;
   const defOptions=()=>({count:entry.number===1?2:3+entry.stage[entry.turn],skip:[],guard:0});
   function startBook() {
@@ -1145,11 +1344,14 @@ const Notebook = (() => {
   const outcomes=['成功','失敗','その他'];
   const safe=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
   function formView() {
+    desk=null;
     const {m,which}=choice;
+    const canCheck=math.supports(m)&&[2,3].includes(which.length)&&!plans.some(p=>kits[p.cfg.id].steps);
     const dice=m.cost==='進'?'進化サイコロ':which.length?`エネコロ ${which.map(j=>j+1).join('・')} 番`:'エネコロ 0 個';
     showSheet(`${side(entry.turn)}　${m.name}`,`
       <div class="noteBox">${cost(m)}<strong>${dice}</strong><br>
       <span>${m.cost==='進'?'進化の印は4面と仮定':`基本 ${m.value}${choice.boost?' ・ 弱点＋20':''}`}　${Notebook.reminder(m.name)}</span></div>
+      ${canCheck?'<button class="quiet wide" data-act="mathbook">出目を入れて1手の試算</button>':'<p>このワザ・個数は向きの計算対象外。カードで確認してください。</p>'}
       <h3>実物を振って、結果を記入</h3>
       ${pick('result',draft.result,outcomes.map(x=>[x,x]))}
       <div class="summary-title"><h3>効果をふくめた残りHP</h3><small>実物に合わせてね</small></div>
@@ -1177,6 +1379,7 @@ const Notebook = (() => {
     showSheet('出目パズルのあそび方',`<div class="reader">
       <h3>1　画面だけで遊べます</h3>
       <p>「CPUと対戦」か「ふたりで対戦」をえらび、対戦スタート。おすすめはセットの中から計算します。「組みかえ」でワザやダイスを変えられます。</p>
+      <p>「1手の試算」では先にワザを1枚選び、2個か3個の出目と6通りの向きを比べます。簡易対戦とは別の計算欄です。</p>
       <h3>2　3個の出目を分けよう</h3>
       <p>振ってから、出せるワザをタップ。別のダイスが残れば、同じ番にもうひとつ選べます。どのダイスを使うかは自動で割り当てます。同じワザは1度まで。もう一度タップするとはずせます。</p>
       <p>同じ面に2つの文字があったら2個分。別々のワザには分けられません。「空」はそら、「無」はどの色でも使えます。</p>
@@ -1323,7 +1526,7 @@ const Notebook = (() => {
       <h3>2　ダイスを組む</h3><p>「組みかえ」の「ダイス」で、それぞれの面がわかります。凸と凹が本体、丸と四角はチップ。色と文字を見て組み立てよう。</p>
       <p>「手持ち」でたんけんのA・B、部品に使うセットや配布カードをえらべます。「試し振り」では、画面または実物でエネのそろい方を調べられます。</p>
       <h3>3　手元で対戦して記録する</h3><p>「CPUに相談」は、2人目の番で使うワザの候補を提案します。「ふたりで記録」は、1台を交代で使います。</p>
-      <p>ワザを先に決めたら、実物を振ってカードを確認。成功・失敗と実際の残りHPを記録します。追加の番や進化は記録画面で入力します。</p>
+      <p>ワザを先に決めたら、実物を振ってカードを確認。「1手の試算」が出たら実際の出目で向き別の数値を確認できます。成功・失敗と実際の残りHPを記録します。追加の番や進化は記録画面で入力します。</p>
       <p>個数や使用禁止が変わった番は「効果を入力」を使ってね。カード自体の判定は手元で行います。出目からHPを自動で減らす機能はありません。</p>
       <p>くじびきは同じ確率です。再戦でくじびきを選んでいる場合は引き直します。記録はこのページを開いている間だけ残ります。</p></div>`,
       `<button class="quiet" data-act="sources">資料・計算のしかた</button><button class="primary" data-act="close">わかった</button>`);
@@ -1336,12 +1539,15 @@ const Notebook = (() => {
       <h3>確率とおすすめ</h3><p>エネコロの各面は独立・等確率。2個は36通り、3個は216通りです。同じ絵柄の面も別々に数え、指定色を確保した残りを無色に充てます。「進」は別のサイコロで4/6とします。キャラコロの出やすさは計算に使いません。</p>
       <p>画面対戦のおすすめは3個で出せるワザが多い構成を優先。実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
       <p>実物ノートの提案では前の番の失敗も使用済みと仮定。相手の弱点と残りHPなどを加味します。条件付きの失敗、反射、連続、向き、強制変更などの判定は扱いません。効果や出目を記録してもHPは手動です。チップやダイスが途中で変わる場合、事前の確率はそのままでは使えません。</p>
+      <h3>1手の試算</h3>
+      <p>簡易対戦とは別の計算欄です。スタート・たんけん23種のうち、照合できた通常ワザ${math.size}件で、先に1枚を選んで2個または3個での結果を計算します。向きは6通りの条件を比較し、確率は付けません。記録中は実物の出目を使います。入力した軽減以外の相手の特殊効果、次の手番の処理は含みません。</p>
+      <p>配布・進化・連続や反射を含む複雑な処理、資料で数値や向きが分かれる「つじぎり」「だましうち」などは試算対象外です。実物ノートは記入式です。</p>
       <h3>資料による違い</h3>
       <p>表記や数値に差があるため、スタート09の本体は凸が鋼・水・雷、凹が闘・空・超、エアカッターは空1と無3、チャージばさみは草2、ぜったいれいどは水4、つじぎりは基本30で計算しました。個別カードの原本とは全件照合できていません。</p>
       <p>コロ研の説明にある、ふわふわひこうの向き、ジュエルフラッシュの振り足し順、パワフルスチールの先攻初回の扱いは自動判定しません。</p>
       <h3>照合した資料</h3><ul>
         <li><a href="https://www.bandaispirits.co.jp/press/2026/260304.php" target="_blank" rel="noreferrer">BANDAI SPIRITS 発表</a> ・ <a href="https://www.bandaispirits.co.jp/products/search/detail.php?grp_id=5325&amp;prd_id=4573102739483000" target="_blank" rel="noreferrer">商品例</a></li>
-        <li><a href="https://koroken.jp/contents/how-to-play/" target="_blank" rel="noreferrer">コロ研のルール早見</a> ・ <a href="https://koroken.jp/battle/" target="_blank" rel="noreferrer">仮定とFAQとの差</a></li>
+        <li><a href="https://koroken.jp/contents/how-to-play/" target="_blank" rel="noreferrer">コロ研のルール早見</a> ・ <a href="https://koroken.jp/battle/" target="_blank" rel="noreferrer">仮定とFAQとの差</a> ・ <a href="https://gamebiz.jp/news/422117" target="_blank" rel="noreferrer">試遊記事</a></li>
         <li><a href="https://kyoganken.sakura.ne.jp/plakoro/index.htm" target="_blank" rel="noreferrer">競技玩具研究所</a> ・ <a href="https://w.atwiki.jp/purakoro/pages/179.html" target="_blank" rel="noreferrer">新プラコロリスト</a></li>
         <li><a href="https://probanavi.com/chips" target="_blank" rel="noreferrer">プロバナビの部品</a> ・ <a href="https://probanavi.com/waza" target="_blank" rel="noreferrer">ワザ</a></li>
       </ul><p>公式の遊び方ページは確認時に404でした。カード個別の値には複数の非公式資料を使いました。お手元のカードと最新の公式裁定を優先してください。</p></div>`,
@@ -1364,6 +1570,8 @@ const Notebook = (() => {
     const el=e.target,v=el.value,i=+el.dataset.key;
     switch(el.dataset.input) {
       case 'byHand': byHand=el.checked;break;
+      case 'mathmove': desk.index=+v;desk.values=[];viewDesk();break;
+      case 'hpcalc': desk.stats[el.dataset.key]=+v;viewDesk();break;
       case 'addition': el.nextElementSibling.textContent='＋ 1組';break;
       case 'product': plans[i]=recommend(setting(v)); setup(); break;
       case 'promo': replan({...edit.p.cfg,promo:el.checked}); break;
@@ -1372,7 +1580,10 @@ const Notebook = (() => {
       case 'step': draft.stage[i]=+v;draft.hp[i]=Math.min(maximum(+v),draft.hp[i]);formView();break;
     }
   });
-  sheet.addEventListener('cancel',e=>{if(openSlot){e.preventDefault();backToDice()}});
+  sheet.addEventListener('cancel',e=>{
+    if(desk?.fromBook){e.preventDefault();formView()}
+    else if(openSlot){e.preventDefault();backToDice()}
+  });
   document.addEventListener('click',e=>{
     const el=e.target.closest('button[data-act]');
     if(!el||el.disabled) return;
@@ -1391,7 +1602,15 @@ const Notebook = (() => {
       case 'mobile': mobile=i;setup();break;
       case 'help': help();break;
       case 'sources': sources();break;
-      case 'close': if(openSlot) backToDice();else sheet.close();break;
+      case 'close': if(desk?.fromBook) formView();else if(openSlot) backToDice();else sheet.close();break;
+      case 'math': openDesk(i);break;
+      case 'mathbook': openDesk(entry.turn,true);break;
+      case 'mathreturn': formView();break;
+      case 'mathmode': desk.manual=v==='input';desk.values=[];viewDesk();break;
+      case 'mathcount': desk.ids=i===2?[0,1]:[0,1,2];desk.values=[];viewDesk();break;
+      case 'mathomit': desk.ids=[0,1,2].filter(n=>n!==i);desk.values=[];viewDesk();break;
+      case 'mathroll': desk.values=desk.ids.map(n=>desk.p.dice[n][Math.floor(Math.random()*6)]);viewDesk();break;
+      case 'mathface': {const [j,f]=v.split('.');desk.values[j]=f;viewDesk();break}
       case 'edit': editor(i,'cards');break;
       case 'dice': editor(i,'dice');break;
       case 'tab': section=v;trial=null;renderEditor();break;

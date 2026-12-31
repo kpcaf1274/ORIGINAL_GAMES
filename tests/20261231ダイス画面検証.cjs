@@ -115,6 +115,54 @@ async function run(){
       await button(p,'start').waitFor();
       await p.close();
     }
+
+    async function compareResult(name,width,height) {
+      const p=await page(width,height);
+      await home(p,false);
+      await tap(p,'math','0');
+      assert.match(await p.locator('[data-input=mathmove] option:checked').textContent(),/かじる/);
+      assert.match(await p.locator('[data-input=mathmove] option:disabled').textContent(),/エレキラッシュ/);
+      await tap(p,'mathcount','2');
+      await tap(p,'mathomit','0');
+      await tap(p,'mathroll');
+      assert.equal(await p.locator('.tray .pip').count(),2);
+      await tap(p,'mathmode','input');
+      await p.locator('[data-input=hpcalc][data-key=target]').selectOption('40');
+      await tap(p,'mathface','0.雷');
+      await tap(p,'mathface','1.雷');
+      assert.deepEqual(await p.locator('.mathrows strong').allTextContents(),['40','10','40','10','10','10']);
+      await p.locator('.calcResult').scrollIntoViewIfNeeded();
+      await snap(p,name+'試算',false);
+      await tap(p,'mathface','0.水');
+      await tap(p,'mathface','1.悪');
+      assert.match(await p.locator('.calcResult').textContent(),/足りません/);
+      await p.locator('[data-input=mathmove]').selectOption('3');
+      assert.equal(await p.locator('[data-act=mathface][aria-pressed=true]').count(),0);
+      await tap(p,'close');
+      await tap(p,'page','physical');
+      await tap(p,'first','0');
+      await tap(p,'start');
+      await p.locator('[data-act=entry]').filter({hasText:'かじる'}).tap();
+      await p.locator('#memo').fill('控え');
+      await tap(p,'mathbook');
+      assert.equal(await p.locator('.manualrow').count(),2);
+      assert.equal(await button(p,'mathroll').count(),0);
+      await tap(p,'mathreturn');
+      assert.equal(await p.locator('#memo').inputValue(),'控え');
+      assert.ok(await button(p,'log').isDisabled());
+      await tap(p,'result','失敗');
+      await tap(p,'log');
+      await p.locator('[data-act=entry]:enabled').first().tap();
+      await tap(p,'result','成功');await tap(p,'log');
+      assert.ok(await p.locator('[data-act=entry]').filter({hasText:'かじる'}).isDisabled());
+      await p.locator('[data-act=entry]').filter({hasText:'アイアンテール'}).tap();
+      await tap(p,'mathbook');
+      assert.equal(await p.locator('.manualrow').count(),3);
+      await p.keyboard.press('Escape');
+      assert.equal(await button(p,'log').count(),1);
+      console.log(name,'準備での6方向・エネ不足と実物記録の2個・3個・失敗後の連続使用制限 OK');
+      await p.close();
+    }
     async function physical() {
       const p=await page(820,1180);
       await home(p,false);
@@ -218,7 +266,8 @@ async function run(){
     await local.close();
     console.log('file 直開き 20リンクと新しいイラスト OK');
     await Promise.all([digital('PC',1280,850,'cpu',0,15),digital('iPad横',1024,768,'pair',1,20),
-      digital('スマホ縦',390,844,'cpu',null,5),digital('スマホ横',844,390,'pair',0,50),custom(),physical()]);
+      digital('スマホ縦',390,844,'cpu',null,5),digital('スマホ横',844,390,'pair',0,50),custom(),physical(),
+      compareResult('スマホ',390,844),compareResult('iPad',1024,768)]);
     assert.deepEqual(errors,[]);
   }finally{
     server.close();await browser.close();

@@ -308,3 +308,59 @@ test('23種の総当たり。両先攻でCPU同士を動かし、すべて勝敗
   console.log('総対戦数',games,'安全上限',caps,'最長',max);
   assert.equal(games,1058);
 });
+
+test('1手の試算は商品とワザで区別し、向き別に計算。記録や手番には無関係',()=>{
+  const {receipt,supports,postures,size}=api.worksheet;
+  assert.equal(size,121);
+  const card=(id,name)=>shelves({...setting(id),...(kits[id].a?{box:'AB'}:{})})[0].find(m=>m.name===name);
+  const example=(id,name,faces,stats={})=>{
+    const m=card(id,name);
+    const dice=faces.map(f=>Array(6).fill(f));
+    return postures.map((p,i)=>receipt(m,dice,faces,i,stats));
+  };
+  const roll=example('S04','かじる',['雷','鋼'],{weak:'雷',reduce:10,target:40});
+  assert.deepEqual(roll.map(r=>r.damage),[50,20,50,20,20,20]);
+  assert.deepEqual(roll.map(r=>r.other),[0,20,0,20,20,20]);
+  const miss=example('S04','ボルテッカー',['雷雷','雷'],{weak:'雷'});
+  assert.ok(miss.every(r=>!r.ok&&r.damage===0&&r.self===120&&r.other===120));
+  const recoil=example('S04','ボルテッカー',['雷雷','雷雷']);
+  assert.deepEqual(recoil.map(r=>r.damage),[80,40,80,80,40,40]);
+  assert.ok(recoil.every(r=>r.self===90));
+  assert.deepEqual(example('S04','10まんボルト',['雷雷','雷']).map(r=>r.ownDice),[0,-2,-2,-2,0,0]);
+  assert.deepEqual(example('S05','とっしん',['空','空']).map(r=>r.self),[120,100,120,100,120,120]);
+  assert.deepEqual(example('S05','はねまわる',['空空','空']).map(r=>r.damage),[70,20,40,40,20,20]);
+  assert.deepEqual(example('S03','からにこもる',['水','雷'],{hp:110,weak:'水'}).map(r=>r.self),[110,110,110,120,110,110]);
+  assert.ok(example('S03','からにこもる',['水','雷'],{weak:'水'}).every(r=>r.shield===20&&!r.damage));
+  assert.deepEqual(example('S06','バリアー',['超','超']).map(r=>r.shield),[50,20,50,20,20,20]);
+  assert.equal(example('S02','フレアストーム',['炎炎','炎鋼','炎'])[0].damage,60);
+  assert.equal(example('T02e','ドラゴンバースト',['炎雷','雷雷','草'])[0].damage,70);
+  assert.equal(example('S09','はどうナックル',['闘','闘'],{hp:80})[0].damage,50);
+  assert.equal(example('S09','はどうナックル',['闘','闘'],{hp:90})[0].damage,20);
+  assert.equal(example('S03','みずでっぽう',['水','鋼'])[3].damage,30);
+  assert.equal(example('T02a','みずでっぽう',['水','鋼'])[3].damage,10);
+  assert.equal(example('T02f','タマゴうみ',['空','空'],{hp:20})[0].self,120);
+  for(const [id,name] of [['T02a','つじぎり'],['T02c','だましうち'],['S04','エレキラッシュ']]) {
+    assert.ok(card(id,name));assert.ok(example(id,name,['草','炎']).every(r=>r===null));
+  }
+  assert.throws(()=>receipt(card('S04','かじる'),[['雷']],['水'],0));
+  assert.throws(()=>receipt(card('S04','かじる'),[['雷']],['雷'],6));
+  let n=0,checks=0;
+  for(const k of [...bases,...boxes]) {
+    const cfg={...setting(k.id),...(k.a?{box:'AB'}:{})};
+    const {dice}=recommend(cfg);
+    const list=shelves(cfg)[0].filter(supports);
+    assert.ok(list.length);n+=list.length;
+    for(const m of list) for(const d of [dice,dice.slice(0,2),dice.slice(1),[dice[0],dice[2]]])eachFace(d,faces=>{
+      const ok=pay(m.cost,faces);
+      postures.forEach((_,pose)=>{
+        const r=receipt(m,d,faces,pose);
+        assert.equal(r.ok,ok);
+        assert.ok(r.self>=0&&r.self<=120&&r.other>=0&&r.other<=120&&r.damage>=0);
+        if(!ok)assert.ok(!r.damage&&r.self===120&&r.other===120);
+        checks++;
+      });
+    });
+  }
+  assert.equal(n,121);assert.equal(checks,n*(216+3*36)*6);
+  console.log('1手の試算・出目と向きの検査',checks);
+});
