@@ -308,6 +308,140 @@ async function run(){
       await p.close();
       console.log('2人戦・手入力 先攻2個→弱点追加と防御→軽減→2枚休み→決着・再戦 OK');
     }
+
+    async function specials(prefix,kind) {
+      const cpu=kind==='cpu',p=await page(cpu?1024:390,cpu?768:844,801);
+      await home(p,false);
+      await tap(p,'mode',kind);
+      await tap(p,'first',cpu?0:1);
+      await tap(p,'special');
+      assert.equal(await p.locator('[data-act=sampleteam]').count(),7);
+      if(cpu)await snap(p,prefix+'特殊ワザ一覧',false);
+      await tap(p,'sampleteam',0);
+      assert.match(await p.locator('.prep').first().textContent(),/エレキラッシュ/);
+      assert.match(await p.locator('.prep').last().textContent(),/ジュエルフラッシュ/);
+      await tap(p,'start');
+      // 実物は使わず、対象指定待ちを含めてCPU戦と2人戦を通す。
+      let turns=0;
+      while(turns<120){
+        await p.locator('[data-act=playroll], [data-act=playagain], .redirect').first().waitFor();
+        if(await button(p,'playagain').count())break;
+        if(!await p.locator('.redirect').count())await tap(p,'playroll');
+        if(await p.locator('.redirect').count()) {
+          for(let j=0;await button(p,'playredirect').isDisabled()&&j<3;j++)await tap(p,'playtarget',j);
+          await tap(p,'playredirect');
+          if(!await button(p,'playcommit').count())continue;
+        }
+        if(await button(p,'playauto').count())await tap(p,'playauto');
+        await tap(p,'playcommit');
+        turns++;
+      }
+      const end=await p.locator('.done h2').textContent();
+      assert.match(end,/勝ち/);
+      assert.ok((await p.locator('.hp strong').allTextContents()).includes('0'));
+      console.log(prefix,kind,'特殊ワザ・画面抽選',end,await p.locator('.event').count(),'手');
+      await tap(p,'playagain');
+      assert.equal(await p.locator('.event,.redirect,.locked').count(),0);
+      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['120','120']);
+      await tap(p,'playexit');await tap(p,'confirm');
+      // 人が振った最初の出目を指定し、追加の出目だけは画面で抽選する。
+      const input=async(face,n,pose)=>{
+        for(let i=0;i<n;i++)await tap(p,'playface',i+'.'+face);
+        await tap(p,'playpose',pose);await tap(p,'playroll');
+      };
+      const move=name=>p.locator('[data-act=playpick]').filter({hasText:name});
+      const commit=async name=>{await move(name).tap();await tap(p,'playcommit')};
+      if(cpu)await p.locator('[data-input=product]').first().selectOption('T02c');
+      await p.locator('[data-input=byHand]').check();
+      await tap(p,'start');
+      await input('悪悪',2,0);
+      await commit(cpu?'ほりかえす':'ジュエルフラッシュ');
+      if(!cpu)await input('雷雷',3,0);
+      await p.locator('.redirect').waitFor();
+      assert.match(await p.locator('.redirect').textContent(),cpu?/1P が選ぶ/:/2P が選ぶ/);
+      assert.equal(await button(p,'playcommit').count(),0);
+      await tap(p,'playtarget',0);
+      if(!cpu) {
+        assert.ok(await button(p,'playredirect').isDisabled());
+        await tap(p,'playtarget',1);
+      }
+      await snap(p,prefix+(cpu?'CPUの出目を指定':'2人で振り直し'));
+      await tap(p,'playredirect');
+      assert.match(await p.locator('.current .resolve').textContent(),/相手の指定で振り直し/);
+      if(!cpu) {
+        await move('エレキラッシュ').tap();
+        assert.match(await p.locator('.commit').textContent(),/連続判定/);
+        await tap(p,'playcommit');
+        assert.match(await p.locator('.recent').textContent(),/回命中/);
+        await snap(p,prefix+'連続攻撃');
+      } else await button(p,'playroll').waitFor();
+      assert.match(await p.locator('.recent').textContent(),/相手の指定で振り直し/);
+      if(!cpu){
+        await tap(p,'playexit');
+        if(await button(p,'confirm').count())await tap(p,'confirm');
+        await tap(p,'first',0);
+        await tap(p,'special');await tap(p,'sampleteam',2);await tap(p,'start');
+        await input('炎炎',2,0);await commit('ヒートアップ');
+        await input('草草',3,0);await move('くさむすび').tap();
+        await p.locator('#lockcard').selectOption('1');
+        await tap(p,'playcommit');
+        assert.equal(await p.locator('.manualrow').count(),5);
+        assert.match(await move('ひのこ').textContent(),/封じ/);
+        await tap(p,'playdice',0);
+        await input('炎炎',5,0);
+        await snap(p,prefix+'5個とワザ封じ');
+        await tap(p,'playexit');await tap(p,'confirm');
+        await tap(p,'special');await tap(p,'sampleteam',3);await tap(p,'start');
+        await input('空空',2,0);await commit('チャンスタックル');
+        await input('空空',3,0);await commit('ふわふわひこう');
+        await input('空空',3,4);
+        assert.match(await button(p,'playretry').textContent(),/2回/);
+        await tap(p,'playretry');await tap(p,'playretry');
+        assert.equal(await button(p,'playretry').count(),0);
+        await move('ひらてうち').tap();
+        assert.match(await p.locator('.commit').textContent(),/0ダメージ/);
+        await tap(p,'playcommit');
+        await tap(p,'playexit');await tap(p,'confirm');
+        await tap(p,'special');await tap(p,'sampleteam',4);await tap(p,'start');
+        await tap(p,'playdice',0);
+        await input('水水',2,0);
+        await move('へんげぎり').tap();
+        await tap(p,'playchip',0);
+        await p.locator('[data-input=changechip][data-key="2"]').selectOption('水');
+        await p.locator('[data-input=changechip][data-key="5"]').selectOption('水水');
+        await snap(p,prefix+'チップ交換');
+        await tap(p,'playcommit');
+        assert.match(await p.locator('.recent').textContent(),/1番のチップ交換.*超→水.*水超→水水/);
+        await tap(p,'playexit');await tap(p,'confirm');
+        await tap(p,'special');await tap(p,'sampleteam',5);await tap(p,'start');
+        await input('悪悪',2,0);await move('そそのかす').tap();
+        await p.locator('#lockcard').selectOption('0');
+        await tap(p,'playcommit');
+        await input('超超',3,0);
+        assert.equal(await p.locator('[data-act=playpick]:enabled').count(),1);
+        await commit('リフレクション');
+        assert.match(await p.locator('.recent').textContent(),/反射.*そそのかす.*20×2/);
+        assert.deepEqual(await p.locator('.hp strong').allTextContents(),['60','80']);
+        await snap(p,prefix+'ワザ指定と反射');
+        await tap(p,'playexit');await tap(p,'confirm');
+        await tap(p,'special');await tap(p,'sampleteam',6);await tap(p,'start');
+        await p.locator('[data-input=aim]').selectOption('1');
+        await input('草草',2,0);
+        assert.match(await p.locator('.commit').textContent(),/エネ不足/);
+        await tap(p,'playcommit');
+        await input('悪悪',3,0);await commit('いやがらせベノム');
+        assert.match(await p.locator('.recent').textContent(),/70ダメージ/);
+        await p.locator('[data-input=aim]').selectOption('0');
+        await input('草草',3,0);await commit('ぎゃくじょうスイング');
+        assert.match(await p.locator('.recent').textContent(),/50ダメージ/);
+        await snap(p,prefix+'エネ不足の次の番');
+        await tap(p,'playexit');await tap(p,'confirm');
+        await tap(p,'special');await tap(p,'restoreteam');
+        assert.doesNotMatch(await p.locator('.prep').first().textContent(),/エレキラッシュ/);
+      }
+      await p.close();
+      console.log(prefix,kind,'対象指定・再戦・効果の履歴 OK');
+    }
     async function physical() {
       const p=await page(820,1180);
       await home(p,false);
@@ -416,6 +550,7 @@ async function run(){
       compareResult('スマホ',390,844),compareResult('iPad',1024,768),manualRound('実物入力')]);
     await Promise.all([soundRound('PC','cpu'),soundRound('スマホ','pair'),
       soundRound('簡易PC','cpu',true),soundRound('簡易スマホ','pair',true)]);
+    await Promise.all([specials('実物入力','cpu'),specials('実物入力','pair')]);
     assert.deepEqual(errors,[]);
   }finally{
     server.close();await browser.close();

@@ -385,7 +385,7 @@ test('向きつきの初期構成は全23種で4枚発動可能。2個の3組と
   let seen=0;
   for(const a of oriented){
     const first=puzzle.start([a,byId('S03')],0,true);
-    assert.ok(first.hands[0].every(m=>api.worksheet.supports(m)&&count(m.cost,a.dice)>0));
+    assert.ok(first.hands[0].every(m=>puzzle.supports(m)&&count(m.cost,a.dice)>0));
     assert.equal(first.ids.length,2);
     for(const ids of [[0,1],[0,2],[1,2],[0,1,2]]) {
       const s=ids.length===2?puzzle.chooseDice(first,ids):{...first,number:3,ids};
@@ -473,7 +473,7 @@ test('向きつきCPUの23種総当たり。使ったカードは休み、交代
       assert.equal(s.ids.length,(s.number===1?2:3)+s.delta[p]);
       const roll=puzzle.roll(s,null,random),mask=puzzle.autoPick(roll);
       assert.equal(mask&s.rest[p],0);
-      const {state,line}=puzzle.settle(roll,mask);
+      const {state,line}=puzzle.settle(roll,mask,random);
       assert.equal(state.turn,1-p);
       assert.equal(state.guards[1-p],0);assert.equal(state.guards[p],line.guard);
       assert.equal(state.delta[p],line.ownDice);
@@ -501,4 +501,342 @@ test('Web Audioの原音、曲の継ぎ目と音量、勝敗音を確認',()=>{
   });
   assert.ok(sounds[0].length/22050>16);
   assert.notDeepEqual(sounds[1],sounds[2]);
+});
+
+const handCache=new Map();
+function withCard(id,name) {
+  const tag=id+name;
+  if(handCache.has(tag))return handCache.get(tag);
+  const cfg=api.directionSetting(id);
+  if(api.kits[id].promo?.name===name)cfg.promo=true;
+  const list=api.shelves(cfg)[0],i=list.findIndex(m=>m.name===name);
+  if(i<0)throw Error(tag);
+  const indices=[i,...byId(id).hands[0].filter(j=>j!==i)].slice(0,4);
+  const p=api.recommend(cfg,[indices],'direction');
+  handCache.set(tag,p);
+  return p;
+}
+
+// 実際の手持ちから指定の1枚に使える出目を、モデルの判定とは独立に探す。
+function rollFor(id,name,pose,opponent='S05',modify=s=>s) {
+  const p=withCard(id,name),b=typeof opponent==='string'?byId(opponent):opponent;
+  const base=puzzle.start([p,b],0,true);
+  let s={...base,ids:[0,1,2],number:3};
+  if(name==='リフレクション')s.last=[null,base.hands[1][0]];
+  if(s.goals.length)s=puzzle.aim(s,0);
+  s=modify(s);
+  let found;
+  eachFace(s.ids.map(j=>p.dice[j]),f=>{if(!found&&pay(s.hands[0][0].cost,f))found=f});
+  assert.ok(found,id+name);
+  const r=puzzle.roll(s,found,null,pose);
+  assert.ok(puzzle.allocations(r).has(1),id+name);
+  return r;
+}
+function sequence(...draws) {
+  return ()=>{assert.ok(draws.length,'予定外の追加抽選');return (draws.shift()+0.1)/6};
+}
+const act=(id,name,pose,rng=sequence())=>puzzle.settle(rollFor(id,name,pose),1,rng);
+test('23セット全207件の手持ち、発動可能性、6方向の決定、CPUの選択と再描画の一貫性',()=>{
+  const expected=[8,8,8,8,8,8,8,8,8,8,8,10,10,10,10,10,9,10,10,10,10,10,10];
+  let n=0,angles=0,added=0;
+  const random=rng(20261231);
+  for(const [index,k] of [...bases,...boxes].entries()) {
+    const cfg=api.directionSetting(k.id);
+    if(k.promo)cfg.promo=true;
+    const rows=shelves(cfg)[0];
+    assert.equal(rows.length,expected[index]);
+    for(const card of rows) {
+      assert.ok(puzzle.supports(card));
+      if(!api.worksheet.supports(card))added++;
+      const p=withCard(k.id,card.name);
+      assert.ok(valid(p));
+      assert.equal(api.rowsFor(p,0)[0],card);
+      assert.equal(puzzle.check(p,true),'');
+      const ways=count(card.cost,p.dice);
+      assert.ok(ways>0);
+      assert.equal(odds(card.cost,p.dice).hit,ways);
+      for(let pose=0;pose<6;pose++){
+        const rolled=rollFor(k.id,card.name,pose);
+        const before=JSON.stringify(rolled);
+        const preview=puzzle.tally(rolled,1);
+        const mask=puzzle.autoPick(rolled);
+        assert.ok(mask>0&&puzzle.allocations(rolled).has(mask));
+        assert.deepEqual(preview,puzzle.tally(rolled,1));
+        assert.equal(puzzle.autoPick(rolled),mask);
+        const {line,state}=puzzle.settle(rolled,1,random);
+        assert.equal(JSON.stringify(rolled),before,'元の手番を変更しない');
+        assert.equal(state.turn,1);assert.equal(state.rest[0],1);
+        assert.equal(state.last[0],card);
+        assert.equal(line.selected[0],card);
+        assert.equal(line.damage,line.raw+line.bonus-line.blocked);
+        assert.equal(state.hp[1],Math.max(0,120-line.damage));
+        assert.ok(state.hp.every(n=>Number.isInteger(n)&&n>=0&&n<=120));
+        assert.equal(line.pending.length,0);
+        if(!preview.pending.length)assert.deepEqual(line.nextHp,preview.nextHp);
+        angles++;
+      }
+      n++;
+    }
+  }
+  assert.equal(n,207);assert.equal(n,puzzle.size);assert.equal(angles,1242);assert.equal(added,84);
+  console.log('全23セット',n,'件・追加',added,'件・発動検査',angles);
+});
+test('エレキラッシュは弱点なし。連続成功、向きのみ不一致、エネ不足、軽減、KO、強制上限',()=>{
+  const r=rollFor('S04','エレキラッシュ',0,'S03');
+  const dice=r.dice[0];
+  const good=dice.map(d=>d.findIndex(f=>f.includes('雷'))),bad=dice.map(d=>d.findIndex(f=>!f.includes('雷')));
+  assert.ok([...good,...bad].every(j=>j>=0));
+  const first=puzzle.tally(r,1);
+  assert.deepEqual([first.damage,first.bonus,first.pending.length],[20,0,1]);
+  let x=puzzle.settle(r,1,sequence(...good,2,...good,1));
+  assert.equal(x.line.damage,60);assert.equal(x.line.bonus,0);assert.equal(x.state.miss[0],false);
+  assert.match(x.line.notes.join(''),/3回命中.*向きで終了/);
+  x=puzzle.settle(r,1,sequence(...bad,0));
+  assert.equal(x.line.damage,20);assert.equal(x.state.miss[0],true);
+  assert.match(x.line.notes.join(''),/エネ不足/);
+  const twice=puzzle.settle({...r,guards:[0,10]},1,sequence(...good,3));
+  assert.equal(twice.line.damage,20);assert.equal(twice.line.blocked,20);
+  assert.equal(puzzle.settle({...r,hp:[120,20]},1,sequence()).state.done,0);
+  const shielded={...r,effects:[{...r.effects[0],threshold:30},r.effects[1]]};
+  let draws=0;
+  x=puzzle.settle(shielded,1,()=>{draws++;return 0.75});
+  assert.equal(x.line.damage,0);assert.equal(x.state.done,null);
+  assert.equal(draws,4);
+  const forced={...shielded,effects:[{...r.effects[0],threshold:30,force:0},r.effects[1]]};
+  draws=0;
+  x=puzzle.settle(forced,1,()=>{draws++;return 0.75});
+  assert.equal(draws,3*63);
+  assert.equal(x.state.done,'chain');assert.throws(()=>puzzle.roll(x.state));
+  assert.equal(act('S04','エレキラッシュ',1).line.damage,20);
+});
+test('向きだけの連続と合計2・3回、最初の向きが外れた場合、最多色と相手の向き',()=>{
+  assert.equal(act('T01d','サンダーチェイン',0,sequence(2,1)).line.damage,90);
+  assert.equal(act('T01d','サンダーチェイン',1).line.damage,30);
+  const r=rollFor('T01d','サンダーチェイン',0);
+  r.effects[0].immune=true;
+  let draws=0;
+  assert.equal(puzzle.settle(r,1,()=>{draws++;return 0}).state.done,'chain');
+  assert.equal(draws,63);
+  assert.equal(act('T01d','ボルトラッシュ',1,sequence(4,0)).line.damage,70);
+  assert.equal(act('T01d','ダブルサンダー',2,sequence(3)).line.damage,40);
+  assert.equal(act('S11','ハリケーンテール',1,sequence(4,2)).line.damage,40);
+  assert.equal(act('T02a','みずしゅりけん',1,sequence(0,5)).line.damage,40);
+  assert.equal(act('T02a','ぶんしんのじゅつ',0,sequence(5)).line.damage,80);
+  assert.equal(act('S07','ファントムトリック',2,sequence(3,0,1)).line.damage,90);
+  assert.equal(act('T01f','ベノムスリップ',2,sequence(4)).line.damage,40);
+  assert.equal(act('T01e','ジャイロボール',0,sequence(3)).line.raw,80);
+  const psych=rollFor('S06','サイコキネシス',0,'S03');
+  assert.equal(puzzle.settle(psych,1,sequence(4,4,4)).line.raw,80);
+});
+
+test('振り直しの対象は全投擲から選ぶ。0/1/2/5個、同じ実物の別の回、CPU、二重指定と再使用禁止',()=>{
+  const j=act('T02c','ジュエルフラッシュ',2);
+  assert.equal(j.state.effects[1].reroll,2);
+  assert.equal(act('T02c','ほりかえす',0).state.effects[1].reroll,1);
+  assert.equal(act('T02c','ほりかえす',1).state.effects[1].reroll,0);
+  for(const ids of [[],[2],[0,1],[0,1,2,0,2]]) {
+    const s={...j.state,ids};
+    const faces=ids.map(i=>s.dice[1][i][0]);
+    const r=puzzle.roll(s,faces,sequence(),1,true),n=Math.min(2,ids.length);
+    assert.equal(r.pending,n);
+    if(!n){
+      assert.equal(puzzle.settle(r,0).state.effects[1].reroll,0);
+      continue;
+    }
+    assert.equal(puzzle.allocations(r).size,0);
+    assert.equal(puzzle.autoPick(r),null);
+    assert.throws(()=>puzzle.settle(r,0));assert.throws(()=>puzzle.redirect(r,[0,0]));
+    assert.equal(new Set(puzzle.redirectPick(r)).size,n);
+    const selected=ids.length>3?[0,3]:ids.map((_,k)=>k);
+    const result=puzzle.redirect(r,selected,sequence(4,5));
+    assert.equal(result.pending,0);assert.throws(()=>puzzle.redirect(result,selected));
+    assert.deepEqual(result.faces,faces.map((f,i)=>selected.includes(i)?s.dice[1][ids[i]][4+selected.indexOf(i)]:f));
+    assert.deepEqual(r.faces,faces);assert.deepEqual(result.trail,[1]);
+    assert.equal(puzzle.roll(s,faces,sequence(4,5),1).pending,0);
+    const end=puzzle.settle(result,puzzle.autoPick(result),rng(23));
+    assert.equal(end.state.effects[1].reroll,0);
+  }
+});
+test('回復上限・配布・条件付き追加・前のどくガス・防御、弱点としきい値の順序',()=>{
+  const a=rollFor('S01','アロマストーム',0);
+  assert.equal(puzzle.settle({...a,hp:[100,120]},1).line.heal,20);
+  const nap=rollFor('S05','ねころぶ',3);
+  assert.equal(puzzle.settle({...nap,hp:[60,120]},1).line.heal,30);
+  assert.equal(act('S03','カチカチこうら',3).line.guard,50);
+  assert.equal(act('T01a','たえる',0).line.guard,40);
+  assert.equal(act('T01a','たえる',5).line.guard,20);
+  const gas=rollFor('T01f','どくどくヒール',0);
+  assert.equal(puzzle.settle({...gas,hp:[40,120]},1).line.heal,0);
+  const heal=puzzle.settle({...gas,hp:[40,120],gas:[true,false]},1);
+  assert.equal(heal.line.heal,30);assert.equal(heal.state.gas[0],false);
+  assert.equal(puzzle.settle(rollFor('T01f','どくガス',1),1).state.gas[0],true);
+  const power=rollFor('T02d','パワフルスチール',0);
+  assert.equal(puzzle.settle({...power,number:1},1).line.raw,60);
+  assert.equal(puzzle.settle({...power,hit:[true,false]},1).line.raw,20);
+  const atk=rollFor('S04','かじる',0,'S03');
+  atk.effects[0].threshold=40;
+  assert.equal(puzzle.settle({...atk,guards:[0,20]},1).line.damage,0);
+  assert.equal(puzzle.settle({...atk,guards:[0,10]},1).line.damage,50);
+  assert.equal(act('T02d','タイラントシールド',2).state.effects[1].threshold,40);
+  assert.equal(act('T02d','こうてつボディ',4).state.effects[1].threshold,30);
+  assert.equal(act('S10','そらをとぶ',1).line.raw,0);
+  assert.equal(act('S10','そらをとぶ',0).state.effects[1].immune,true);
+  assert.equal(act('T01b','そらをとぶ',4).line.raw,20);
+  assert.equal(act('T01b','ウイングラッシュ',0).line.raw,20);
+  assert.equal(act('T01b','もえつきる',2).line.damage,0);
+  assert.equal(act('T02a','つじぎり',0).line.raw,60);
+  assert.equal(act('T02c','だましうち',1).line.raw,40);
+  assert.equal(puzzle.settle(rollFor('S10','ムーンフォース',0,'S11'),1).line.raw,70);
+  assert.equal(act('S10','ムーンフォース',0).line.raw,30);
+});
+test('向き固定・禁止と解除、失敗、捨てた横向きと3回中の横向き、振り直し回数',()=>{
+  const u=act('T01c','ぜったいれいど',0).state;
+  assert.equal(u.ids.length,1);assert.equal(u.effects[1].force,-1);
+  const stopped=puzzle.roll(u,null,sequence(4));
+  assert.equal(stopped.pose,-1);assert.equal(stopped.retry,0);
+  const resume=puzzle.settle(stopped,puzzle.autoPick(stopped)).state;
+  assert.equal(resume.effects[1].force,null);
+  assert.equal(act('S08','しそくえんざん',4).state.effects[0].force,4);
+  assert.equal(act('S07','まっさかさま',5).state.effects[1].force,1);
+  assert.equal(act('T02c','ころばす',0).state.effects[1].force,3);
+  assert.equal(act('S10','スリーピーソング',2).state.effects[1].sleep,true);
+  const asleep=rollFor('S01','やどりぎのタネ',4);
+  asleep.effects[0].sleep=true;
+  assert.equal(puzzle.settle(asleep,1).line.ownDice,0);
+  assert.equal(puzzle.settle(asleep,1).line.damage,0);
+  const x=act('T02f','チャンスタックル',0);
+  assert.equal(x.state.effects[0].retry,2);
+  assert.equal(act('T02f','チャンスタックル',5).state.effects[0].retry,1);
+  assert.equal(act('T02f','ラッキーパンチ',3).state.effects[0].retry,0);
+  const r=rollFor('S01','やどりぎのタネ',4);
+  r.effects[0].float=true;
+  const one=puzzle.retryPose({...r,retry:2},sequence(1));
+  const two=puzzle.retryPose(one,sequence(0));
+  assert.throws(()=>puzzle.retryPose(two));
+  const div=puzzle.settle(two,1);
+  assert.equal(div.line.damage,0);assert.equal(div.state.delta[0],1);assert.equal(div.state.delta[1],-1);
+  const three=rollFor('T01d','ボルトラッシュ',0);
+  three.effects[0].float=true;
+  assert.equal(puzzle.settle(three,1,sequence(5,0)).line.damage,0);
+  const gust=rollFor('S04','エレキラッシュ',0);
+  gust.effects[0].float=true;
+  assert.equal(puzzle.settle(gust,1,sequence(4,4,4,5)).line.damage,20);
+});
+test('チップ交換は選択した1個のチップだけ。余剰部品、CPU選択、履歴と再戦',()=>{
+  const r=rollFor('T02a','へんげぎり',2),before=r.dice[0][0].slice();
+  const edit={id:0,row:before.slice()};
+  const other=puzzle.chipOptions(r,edit,2).find(f=>f!==before[2]);
+  assert.ok(other);edit.row[2]=other;
+  assert.throws(()=>puzzle.chipOptions(r,edit,1));
+  assert.throws(()=>puzzle.settle(r,1,sequence(),null,{id:0,row:['炎炎',...edit.row.slice(1)]}));
+  assert.throws(()=>puzzle.settle(r,1,sequence(),null,{id:0,row:[...edit.row.slice(0,5),'無無']}));
+  assert.throws(()=>puzzle.settle(rollFor('T02a','へんげぎり',3),1,sequence(),null,edit));
+  const {state,line}=puzzle.settle(r,1,sequence(),null,edit);
+  assert.match(line.notes.join(''),/チップ交換/);
+  assert.deepEqual(r.dice[0][0],before);assert.deepEqual(state.dice[0][0],edit.row);
+  assert.deepEqual(state.dice[0].slice(1),r.dice[0].slice(1));
+  const plan=withCard('T02a','へんげぎり');
+  assert.ok(valid({...plan,dice:puzzle.settle(r,1).state.dice[0]}));
+  assert.deepEqual(puzzle.start([plan,byId('S05')],0,true).dice[0][0],before);
+});
+
+test('先にねらった1枚と前の失敗、休み・指定・反射の条件、直前の選択順の保持',()=>{
+  const a=withCard('T01a','ぎゃくじょうスイング'),b=withCard('T01f','いやがらせベノム');
+  let s=puzzle.start([a,b],0,true);
+  const goal=s.goals.find(i=>i!==0&&s.hands[0][i].cost.length>=2);
+  assert.ok(Number.isInteger(goal));
+  s=puzzle.aim(s,goal);
+  const r=puzzle.roll(s,s.ids.map(i=>a.dice[i].find(f=>!f.includes('草'))),null,0);
+  assert.throws(()=>puzzle.aim(r,0));assert.equal(puzzle.autoPick(r),0);
+  const next=puzzle.settle(r,0).state;
+  assert.equal(next.last[0],s.hands[0][goal]);assert.equal(next.rest[0],1<<goal);
+  assert.equal(next.miss[0],true);
+  const reply=puzzle.roll(next,b.dice.map(d=>d[4]),null,0);
+  const responded=puzzle.settle(reply,1);
+  assert.equal(responded.line.raw,70);
+  const again=puzzle.aim(responded.state,0);
+  assert.throws(()=>puzzle.aim(again,goal));
+  const revenge=puzzle.settle(puzzle.roll(again,a.dice.map(d=>d[4]),null,4),1);
+  assert.equal(revenge.line.raw,50);assert.equal(revenge.state.miss[0],false);
+  assert.equal(act('T01a','ぎゃくじょうスイング',0).line.raw,10);
+  assert.equal(act('T01f','いやがらせベノム',0).line.raw,20);
+
+  const reflect=withCard('S06','リフレクション');
+  const first=puzzle.start([reflect,b],0,true);
+  const waiting=puzzle.roll(first,first.ids.map(i=>reflect.dice[i][4]),null,0);
+  assert.ok(!puzzle.allocations(waiting).has(1));
+  const base=rollFor('T02c','そそのかす',0,reflect);
+  base.rest[1]=2;
+  assert.ok(!puzzle.pinTargets(base).includes(1));assert.throws(()=>puzzle.settle(base,1,sequence(),1));
+  const pinned=puzzle.settle(base,1,sequence(),0).state;
+  assert.equal(pinned.goal,0);assert.throws(()=>puzzle.aim(pinned,1));
+  const mat=puzzle.roll(pinned,reflect.dice.map(d=>d[4]),null,0);
+  assert.deepEqual([...puzzle.allocations(mat).keys()],[0,1]);
+  const res=puzzle.settle({...mat,guards:[10,0]},1);
+  assert.equal(res.line.raw,40);assert.equal(res.line.bonus,20);assert.equal(res.line.damage,50);
+  assert.equal(res.state.effects[1].pin,-1);
+  const multi=puzzle.start([byId('S04'),reflect],0,true);
+  const played=puzzle.roll(puzzle.chooseDice(multi,[0,1]),['鋼','雷'],null,0);
+  const mult=puzzle.settle(played,5,sequence(),null,null,0);
+  assert.equal(mult.state.last[0].name,'かじる');
+  assert.equal(puzzle.settle(played,5).state.last[0].name,'アイアンテール');
+  assert.throws(()=>puzzle.settle(played,5,sequence(),null,null,1));
+});
+
+test('増減を重ねて次の1回だけ消費。選択できる組、本体の2周目・3周目、0個と範囲外',()=>{
+  const gain=act('S02','ヒートアップ',2);
+  assert.equal(gain.state.delta[0],2);
+  const next=puzzle.settle(puzzle.roll({...gain.state,rest:[1,15]},null,rng(17)),0).state;
+  assert.equal(next.ids.length,5);
+  assert.throws(()=>puzzle.chooseDice(next,[0,1,2,2,2]));
+  const r=puzzle.chooseDice(next,[0,1,2,0,2]);
+  const throw5=puzzle.roll(r,null,rng(2));
+  assert.equal(puzzle.settle(throw5,puzzle.autoPick(throw5)).state.delta[0],0);
+  const more=puzzle.settle(puzzle.roll({...gain.state,rest:[1,15],delta:[4,0]},null,rng(5)),0).state;
+  assert.equal(more.ids.length,7);
+  assert.equal(puzzle.chooseDice(more,[0,1,2,0,1,2,0]).ids.length,7);
+  assert.equal(puzzle.settle(puzzle.roll({...gain.state,rest:[1,15],delta:[5,0]},null,rng(5)),0).state.done,'range');
+  assert.equal(act('T02e','りゅうのはどう',1).state.delta[0],-2);
+  assert.equal(act('S11','りゅうのはどう',1).state.delta[0],-1);
+  assert.equal(act('S02','フレイムアップ',1).state.delta[0],-2);
+  const lock=act('S06','メモリースキップ',5);
+  assert.ok(lock.state.effects[1].lock);
+  const after=puzzle.roll(lock.state,null,rng(88));
+  assert.equal(puzzle.autoPick(after)&after.effects[1].lock,0);
+  assert.equal(puzzle.settle(after,puzzle.autoPick(after)).state.effects[1].lock,0);
+});
+test('全207枚を含む手持ちで特殊効果を含む対戦を両先攻で進める',()=>{
+  const samples=[];
+  for(const k of [...bases,...boxes]) {
+    const cfg=api.directionSetting(k.id);
+    if(k.promo)cfg.promo=true;
+    for(const m of shelves(cfg)[0])samples.push(withCard(k.id,m.name));
+  }
+  const random=rng(4927);
+  let turns=0,played=0,limits=0;
+  for(const [i,p] of samples.entries())for(const side of [0,1]){
+    const plans=[p,samples[(i+37)%samples.length]];
+    let s=puzzle.start(plans,side,true);
+    while(s.done===null) {
+      let r=puzzle.roll(s,null,random);
+      while(puzzle.wantsRetry(r))r=puzzle.retryPose(r,random);
+      const mask=puzzle.autoPick(r),ways=puzzle.allocations(r);
+      assert.ok(ways.has(mask));assert.equal(mask&(s.rest[s.turn]|s.effects[s.turn].lock),0);
+      if(s.goal>=0&&mask)assert.ok(mask&(1<<s.goal));
+      if(s.effects[s.turn].pin>=0&&mask)assert.equal(mask,1<<s.goal);
+      if(!mask)assert.equal(ways.size,1);
+      let used=0;
+      ways.get(mask).parts.forEach((bits,k)=>{
+        if(bits)assert.ok(pay(s.hands[s.turn][k].cost,r.faces.filter((_,j)=>bits&(1<<j))));
+        assert.equal(used&bits,0);used|=bits;
+      });
+      s=puzzle.settle(r,mask,random).state;
+      assert.ok(s.number<=121);turns++;
+      for(const i of [0,1])assert.ok(valid({...plans[i],dice:s.dice[i]}));
+    }
+    if(s.done==='limit'||s.done==='chain')limits++;
+    played++;
+  }
+  assert.equal(played,414);assert.equal(limits,0);
+  console.log('追加対戦',played,'試合',turns,'手','時間・連続上限',limits);
 });

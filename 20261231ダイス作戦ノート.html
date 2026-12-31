@@ -433,6 +433,32 @@ summary{cursor:pointer;padding:12px 0;font-weight:700}
  .play .tile .grow{line-height:1.25}
  .play .tile small{font-size:10px}
 }
+
+.specialbar{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;border:1px solid #e3c46f;background:#fff7d9;color:#674812;border-radius:15px;padding:1px 12px;margin:-3px 0 12px;font-size:13px;font-weight:650}
+.specialbar button{color:inherit;font-size:15px;min-height:42px;padding:6px}
+.samples{display:grid;gap:10px;margin:16px 0}
+.samples button{padding:15px 14px;border:1.5px solid var(--ink);text-align:left;justify-content:space-between;background:#fffaf0}
+.samples button:first-child{background:#ffe68b}
+.samples small{display:block;margin-top:5px;font-size:12px}
+.spread.many{flex-wrap:wrap}
+.chipchange .choosepack{margin:8px 0;display:grid;grid-template-columns:repeat(4,1fr)}
+.chipchange .choosepack button{padding:4px 1px;font-size:12px}
+.chipchange .chips{display:grid;gap:4px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:6px}
+.chipchange label{font-size:12px}
+.chipchange select{display:block;width:100%;font-size:14px;padding:4px}
+.spread.many .stone{width:16%;min-width:60px}
+.spread.many small{text-align:center;overflow-wrap:anywhere}
+.resolve{background:#fff4c7;border:1px solid #d4b667;border-radius:14px;line-height:1.55;margin:10px 0;padding:9px 13px;font-size:14px;overflow-wrap:anywhere}
+.resolve .targets{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.targets button{flex-direction:column;border:1.5px solid var(--ink);gap:5px;padding:9px 11px}
+.targets button[aria-pressed=true]{background:#c5f7dd;box-shadow:inset 0 0 0 2px #116a4b}
+.resolve .primary{width:100%}
+.resolve select{max-width:100%;padding:8px;min-height:42px}
+.direction .retry{background:#fff2a3;border:1px solid var(--ink);font-size:13px;min-height:42px}
+.recent small,.event small{display:block;color:#624910;overflow-wrap:anywhere}
+@media(max-width:730px){.specialbar{padding:0 5px;margin:3px 0 8px;gap:5px;font-size:11px}.specialbar button{font-size:13px}.resolve{font-size:12px}.spread.many .stone{width:29%}.spread.many .stone span{max-width:58px}}
+@media(max-width:374px){.specialbar span{display:none}}
+@media(orientation:landscape) and (max-height:540px){.spread.many .stone{flex-direction:column;gap:2px}.specialbar{margin:4px 0 7px}}
 </style>
 </head>
 <body>
@@ -681,16 +707,20 @@ const Notebook = (() => {
           const p=odds(m.cost,available,cache).p;
           let v=grade(m,p);
           if(puzzleMode==='direction' && !kits[cfg.id].steps) {
-            const rule=columns.get(m);
+            const rule=battleRules.get(m);
             if(!rule)v=-1;
             else {
               const rate=rule.mask.length/6;
-              const base=rule.direct?rule.direct.reduce((a,b)=>a+b,0)/6:m.value;
+              const base=rule.direct?rule.direct.reduce((a,b)=>a+b,0)/6:basic(m);
               const loss=(rule.loss||0)*(rule.hurt?rule.hurt.length/6:1);
               const mean=base+(rule.heal||0)+(rule.guard||0)*0.65+
-                rate*(rule.extra+(rule.gain||0)*0.5+(rule.moreGuard||0)*0.65)-loss*0.7;
+                rate*(rule.extra*(rule.checks||1)+(rule.gain||0)*0.5+(rule.moreGuard||0)*0.65+
+                  ((rule.add||0)-(rule.otherDice||0)+(rule.reroll||0))*6+(rule.threshold||0)*0.4)-loss*0.7;
               const first=Math.max(...[0,1,2].map(skip=>odds(m.cost,available.filter((_,j)=>skip!==j),cache).p));
-              v=(0.8*p+0.2*first)*(18+Math.max(0,mean));
+              // 初心者には最初の出目で結果が分かる組を優先。連携の起点を評価する。
+              const setup=m.name==='どくガス'&&used.some(card=>battleRules.get(card)?.gas)?20:0;
+              v=(0.8*p+0.2*first)*(18+setup+Math.max(0,mean));
+              if(!keep&&(rule.rush||rule.chain||rule.opponent||rule.colors))v*=0.65;
             }
           } else if(puzzleMode && !kits[cfg.id].steps && !useful(m)) v=-1;
           if(!puzzleMode && s===0 && m.cost!=='進') {
@@ -880,18 +910,142 @@ const Notebook = (() => {
     if(!poses[pose]||!Number.isInteger(pose)||!Array.isArray(faces)||dice.length!==faces.length ||
       !dice.every((d,j)=>d.includes(faces[j]))) throw Error('向きと出目を確認してください');
     if(!enough(m.cost,faces)) return {ok:false,damage:0,self:hp,other:target};
-    const mark=poses[pose],apply=rule.mask.includes(mark)&&hp<=(rule.limit??120);
-    const base=rule.direct?.[pose]??m.value;
+    return numbers(m,rule,faces,pose,hp,target,weak,reduce,true);
+  }
+  function numbers(m,rule,faces,pose,hp,target,weak,reduce,condition) {
+    const apply=condition&&inPose(rule.mask,pose)&&hp<=(rule.limit??120);
+    const base=rule.direct?.[pose]??rule.basic??m.value;
     const bonus=apply?rule.extra*(rule.per?copies(faces.join(''),rule.per):1):0;
-    const plus=base>0&&m.type===weak?20:0;
+    const plus=base>0&&!rule.rush&&m.type===weak?20:0;
     const damage=Math.max(0,base+bonus+plus-reduce);
-    const loss=(!rule.hurt||rule.hurt.includes(mark))?(rule.loss||0):0;
+    const loss=(!rule.hurt||inPose(rule.hurt,pose))?(rule.loss||0):0;
     const heal=Math.min(120-hp,(rule.heal||0)+(apply?rule.gain||0:0));
     const shield=(rule.guard||0)+(apply?rule.moreGuard||0:0);
-    return {ok:true,base,bonus,plus,damage,loss,heal,shield,ownDice:rule.decrease?.includes(mark)?-2:apply?0:rule.missDice||0,
-      otherDice:apply?rule.otherDice||0:0,self:Math.max(0,hp+heal-loss),other:Math.max(0,target-damage)};
+    const ownDice=inPose(rule.decrease,pose)?-(rule.subtract||2):apply?rule.add||0:pose<0?0:rule.missDice||0;
+    return {ok:true,apply,base,bonus,plus,damage,loss,heal,shield,ownDice,
+      otherDice:(rule.fixedDice||0)+(apply?rule.otherDice||0:0),self:Math.max(0,hp+heal-loss),other:Math.max(0,target-damage)};
   }
   const worksheet={postures,receipt,supports:m=>columns.has(m),size:columns.size};
+
+  // 対戦専用。通常の試算と区別し、同名でもセット単位で条件を持たせる。
+  const battleRules=new Map(columns);
+  function extend(id,defs) {
+    const k=kits[id], pool=k.list?[...k.list,k.promo]:[...k.a,...k.b];
+    for(const [name,mask,extra,flags={}] of defs) {
+      const card=pool.find(m=>m.name===name);
+      if(!card||battleRules.has(card))throw Error(`${id} ${name} の対応を確認してください`);
+      battleRules.set(card,{mask,extra,...flags});
+    }
+  }
+  const flight={fail:down,immune:true};
+  extend('S01',[
+    ['やどりぎのタネ',near,0,{add:1,otherDice:-1}],['くさむすび',flat,0,{lock:true}],['アロマストーム','立',0,{gain:50}]
+  ]);
+  extend('S02',[
+    ['ヒートアップ',up,0,{add:2}],['かえんほうしゃ',up,20,{missDice:-1}],['フレイムアップ','立',0,{add:2,decrease:'逆'}]
+  ]);
+  extend('S03',[['カチカチこうら','伏',0,{moreGuard:50}]]);
+  extend('S04',[['エレキラッシュ',up,0,{rush:true}],['クリティカルボルト','立',60]]);
+  extend('S05',[['ねころぶ','仰伏',0,{heal:10,gain:20}]]);
+  extend('S06',[
+    ['リフレクション',sidePose,0,{reflect:true}],['メモリースキップ',sidePose,0,{lock:true}],['サイコキネシス',flat,0,{colors:true}],['ミラクルビーム','立',50]
+  ]);
+  extend('S07',[
+    ['まっさかさま',sidePose,0,{force:1}],['かげしばり',near,0,{force:-1}],
+    ['ファントムトリック','立逆仰伏',0,{opponent:[3,far,40]}],['ナイトロック','立',0,{otherDice:-2}]
+  ]);
+  extend('S08',[
+    ['しそくえんざん',near,0,{keep:true}],['ワイドプレス','左右',30],
+    ['ヘビーボンバー',sidePose,40,{missDice:-2}],['こうてつのツメ','立',30]
+  ]);
+  extend('S09',[['はっけい',up,0,{otherDice:-1}],['しんくうは','立',50]]);
+  extend('S10',[
+    ['ふわふわひこう',sidePose,0,{float:true}],['そらをとぶ',sidePose,0,flight],
+    ['ムーンフォース',sidePose,40,{dragon:true}],['スリーピーソング',up,0,{sleep:true}]
+  ]);
+  extend('S11',[
+    ['りゅうのはどう',up,30,{decrease:far,subtract:1}],['ハリケーンテール',sidePose,20,{checks:3}],['ストームコール','立',0,{add:2}]
+  ]);
+  extend('T01a',[
+    ['ぎゃくじょうスイング',sidePose,40,{ownMiss:true}],['しゅうちゅう',sidePose,0,{add:2}],['たえる',flat,0,{guard:20,moreGuard:20}],
+    ['ハサミギロチン','立',150],['チャージばさみ',up,0,{add:1}]
+  ]);
+  extend('T01b',[
+    ['かえんほうしゃ',up,40,{missDice:-2}],['ほのおのうず',up,40,{missDice:-2}],
+    ['もえつきる',sidePose,0,{fail:down}],['ウイングラッシュ',near,10,{basic:10}],['そらをとぶ',sidePose,0,{...flight,basic:20}]
+  ]);
+  extend('T01c',[
+    ['アイスウイング',near,0,{otherDice:-1}],['いてつくやいば',sidePose,0,{force:-1}],
+    ['エアカッター',up,30],['コールドブレス',sidePose,0,{otherDice:-2}],
+    ['ぜったいれいど',up,0,{otherDice:-2,force:-1}],['そらをとぶ',sidePose,0,flight]
+  ]);
+  extend('T01d',[
+    ['ボルトラッシュ',sidePose,30,{checks:3}],['ダブルサンダー',flat,20,{checks:2}],
+    ['サンダーチェイン',flat,30,{chain:true}],['そらをとぶ',sidePose,0,flight]
+  ]);
+  extend('T01e',[
+    ['がんせきタックル',sidePose,0,{guard:10,moreGuard:20}],['ロックウォール',near,0,{moreGuard:30}],
+    ['ハードインパクト',sidePose,30,{decrease:'逆',subtract:1}],['ジャイロボール',near,0,{opponent:[1,far,60]}],
+    ['がんせきバリア',up,0,{moreGuard:50}],['アイアンテール',sidePose,0,{moreGuard:10}]
+  ]);
+  extend('T01f',[
+    ['いやがらせベノム',sidePose,50,{theirMiss:true}],['どくどくヒール',near,0,{gas:true,gain:30}],['ヘドロでかこむ',flat,0,{lock:true}],
+    ['ベノムスリップ',near,0,{opponent:[1,'伏逆左右',20]}],['どくどくボンバー',flat,30,{gas:true}]
+  ]);
+  extend('T02a',[
+    ['へんげぎり',near,0,{change:true}],['みずしゅりけん',sidePose,20,{checks:3}],['つじぎり',flat,30],['ぶんしんのじゅつ',sidePose,40,{checks:2}]
+  ]);
+  extend('T02b',[
+    ['ようせいのかぜ',sidePose,30],['ハンマーストライク',flat,60,{missDice:-2}],['じゃれつく',sidePose,40,{fixedDice:-1}]
+  ]);
+  extend('T02c',[
+    ['そそのかす',sidePose,0,{pin:true}],['だましうち',far,20],['ほりかえす',near,0,{reroll:1}],['ころばす',flat,0,{force:3}],['ジュエルフラッシュ',near,0,{reroll:2}]
+  ]);
+  extend('T02d',[
+    ['タイラントシールド',flat,0,{threshold:40}],['がんせきふうじ',flat,0,{otherDice:-1}],
+    ['こうてつボディ',near,0,{threshold:30}],['パワフルスチール',sidePose,40,{unhurt:true}]
+  ]);
+  extend('T02e',[
+    ['ひきさく',sidePose,10],['りゅうのはどう',up,30,{decrease:far}],['ワイドブレイカー','左右',0,{otherDice:-1}]
+  ]);
+  extend('T02f',[
+    ['チャンスタックル','立',0,{retry:1,alwaysRetry:1}],['ラッキーパンチ','立',0,{retry:1}],
+    ['かえんほうしゃ','立',30,{decrease:'逆',subtract:1}]
+  ]);
+  const basic=m=>battleRules.get(m)?.basic??m.value;
+  const supports=m=>battleRules.has(m);
+  const poseName=i=>postures[i]||'向きなし';
+  const inPose=(marks,i)=>i>=0&&!!marks?.includes(poses[i]);
+  const plusSign=n=>n>0?'＋'+n:String(n).replace('-','−');
+  const randomIndex=rand=>Math.floor(rand()*6);
+  function specialHint(m) {
+    const r=battleRules.get(m);
+    if(!r)return '';
+    if(r.checks)return `向きを合計${r.checks}回`;
+    if(r.rush)return 'エネと向きで連続攻撃';
+    if(r.chain)return '向きが続くと＋30ずつ';
+    if(r.reroll)return `相手の${r.reroll}個を振り直し`;
+    if(r.retry)return '次の向きを振り直せる';
+    if(r.force!=null)return '次の相手は'+poseName(r.force);
+    if(r.keep)return '次の自分も同じ向き';
+    if(r.threshold)return `${r.threshold}以下を防ぐ`;
+    if(r.add)return `次の自分に＋${r.add}個`;
+    if(r.ownMiss)return '自分のエネ不足の後に強化';
+    if(r.theirMiss)return '相手のエネ不足の後に強化';
+    if(r.reflect)return '直前の相手の基本値を反射';
+    if(r.pin)return '次の相手のワザを指定';
+    if(r.change)return '1個のチップを交換';
+    if(r.lock)return '相手のワザ1つを休ませる';
+    if(r.immune)return '成功で攻撃を防ぐ';
+    if(r.float)return '横向きの攻撃を防ぐ';
+    if(r.sleep)return '次の相手は伏・横で失敗';
+    if(r.gas)return '前のどくガスで強化';
+    if(r.unhurt)return '無傷なら強化';
+    if(r.dragon)return '竜に強い';
+    if(r.opponent)return '相手の向きを追加抽選';
+    if(r.colors)return '相手の出目の最多色';
+    return '';
+  }
   function directionSetting(id) {
     const cfg=setting(id);
     if(kits[id].a) cfg.box='AB';
@@ -975,67 +1129,152 @@ const Notebook = (() => {
     }));
   }
   function useful(m) {return !!(m.value||shield[m.name]||recover[m.name])}
-  const canHurt=m=>m.value>0||columns.has(m)&&columns.get(m).direct;
+  const canHurt=m=>basic(m)>0||!!(battleRules.get(m)?.direct||battleRules.get(m)?.extra);
   function checkPuzzle(plan,directional=false) {
     if(!valid(plan)) return '組み合わせを見直してね。';
     if(plan.dice.length!==3) return '進化セットは実物用です。スタートかたんけんをえらんでね。';
     if(directional) {
-      const playable=rowsFor(plan,0).filter(m=>columns.has(m)&&odds(m.cost,plan.dice).hit>0);
+      const playable=rowsFor(plan,0).filter(m=>supports(m)&&odds(m.cost,plan.dice).hit>0);
       if(!playable.some(canHurt))return '向きつきで攻撃できるワザがありません。組みかえでワザか手持ちを変えてね。';
     } else if(!tiles(plan).some(m=>m.value>0 && m.loss<120 && odds(m.cost,plan.dice).hit>0)) return 'このダイスでは攻撃が届きません。ワザかダイスを変えてね。';
     return '';
   }
-  // 各人の手持ちから個数分だけ選ぶ。出目を見る前に、今使えるワザの成立確率で比べる。
+
+  // 個数の増えた番はまず3個を1周させ、さらに必要な分も同じ3個から選ぶ。
+  function diceGroups(n) {
+    if(n<0||n>7||!Number.isInteger(n))throw Error('手持ちの範囲外です');
+    const full=Array.from({length:n-n%3},(_,i)=>i%3);
+    return choices(3,n%3).map(ids=>full.concat(ids));
+  }
   function selectDice(state) {
     if(state.done!==null)return [];
     const p=state.turn, n=state.directional?(state.number===1?2:3)+state.delta[p]:3;
-    if(n<0||n>3)throw Error('手持ちの範囲外です');
     if(n===3)return [0,1,2];
     let best=-1, selected=[];
-    for(const ids of choices(3,n)) {
+    for(const ids of diceGroups(n)) {
       let score=0;
       for(const [j,m] of state.hands[p].entries()) {
-        if(!columns.has(m)||state.rest[p]&(1<<j))continue;
+        if(!supports(m)||(state.rest[p]|state.effects[p].lock)&(1<<j))continue;
         const prob=odds(m.cost,ids.map(id=>state.dice[p][id])).p;
-        score+=prob*(10+m.value+(m.type===state.weak[1-p]&&canHurt(m)?20:0));
+        const boost=m.type===state.weak[1-p]&&basic(m)>0&&!battleRules.get(m).rush?20:0;
+        score+=prob*(10+basic(m)+boost);
       }
       if(score>best){selected=ids;best=score}
     }
     return selected;
+  }
+  // effects[p] は p の次の番に限る。防御はその攻撃を受ける側からここへ渡す。
+  function effects() {
+    return {lock:0,pin:-1,force:null,reroll:0,retry:0,float:false,immune:false,sleep:false,threshold:0};
+  }
+
+  function selectable(state,p,j) {
+    const m=state.hands[p][j],r=battleRules.get(m);
+    return !!r&&!((state.rest[p]|state.effects[p].lock)&(1<<j))&&(!r.reflect||state.last[1-p]!=null);
+  }
+  // エネルギー失敗を参照する組では、判定する1枚を出目が分かる前に特定する。
+  // その1枚も含む組に限って、残りの出目をほかのワザに使える。
+  function prepare(state) {
+    state.ids=selectDice(state);
+    state.goals=[];state.goal=-1;
+    if(!state.directional||state.done!==null)return state;
+    const p=state.turn,q=1-p,pin=state.effects[p].pin;
+    if(pin>=0){state.goal=pin;return state}
+    if(!state.hands[p].some(m=>battleRules.get(m)?.ownMiss)&&
+       !state.hands[q].some(m=>battleRules.get(m)?.theirMiss))return state;
+    const dice=state.ids.map(i=>state.dice[p][i]);
+    let best=-Infinity;
+    state.hands[p].forEach((m,j)=>{
+      if(!selectable(state,p,j))return;
+      state.goals.push(j);
+      const r=battleRules.get(m),chance=odds(m.cost,dice).p;
+      const add=r.ownMiss&&!state.miss[p]||r.theirMiss&&!state.miss[q]?0:r.extra*r.mask.length/6;
+      const score=chance*(10+basic(m)+add+(basic(m)>0&&m.type===state.weak[q]&&!r.rush?20:0));
+      if(score>best){best=score;state.goal=j}
+    });
+    return state;
+  }
+  function aim(state,j) {
+    if(state.done!==null||state.faces||!state.goals.includes(j))throw Error('振る前に使えるワザを確認してね');
+    return {...state,goal:j};
+  }
+  function pinTargets(state) {
+    const q=1-state.turn;
+    return lockTargets(state).filter(j=>!(state.rest[q]&(1<<j))).reverse();
   }
   function puzzleStart(plans,first,directional=false) {
     if(plans.length!==2 || ![0,1].includes(first)) throw Error('2人分の設定と先攻を確認してください');
     const error=plans.map(plan=>checkPuzzle(plan,directional)).find(Boolean);
     if(error) throw Error(error);
     const state={turn:first,number:1,hp:[120,120],guards:[0,0],done:null,faces:null,
-      directional,rest:[0,0],delta:[0,0],pose:null,
+      directional,rest:[0,0],delta:[0,0],pose:null,sets:plans.map(plan=>plan.cfg.id),inventory:plans.map(plan=>plan.cfg),
+      effects:[effects(),effects()],gas:[false,false],hit:[false,false],miss:[false,false],last:[null,null],
+      retry:0,pending:0,trail:[],notes:[],
       hands:plans.map(plan=>directional?rowsFor(plan,0):tiles(plan)),dice:plans.map(x=>x.dice),weak:plans.map(x=>kits[x.cfg.id].weak)};
-    state.ids=selectDice(state);
-    return state;
+    return prepare(state);
   }
   function chooseDice(state,ids) {
-    if(state.done!==null||state.faces||ids.length!==state.ids.length||new Set(ids).size!==ids.length||
+    const sorted=arr=>arr.slice().sort((a,b)=>a-b).join('');
+    const match=diceGroups(state.ids.length).find(pack=>sorted(pack)===sorted(ids));
+    if(state.done!==null||state.faces||ids.length!==state.ids.length||!match||
       ids.some(i=>![0,1,2].includes(i))) throw Error('ダイスの番号を確認してね');
-    return {...state,ids:ids.slice().sort((a,b)=>a-b)};
+    return {...state,ids:match};
   }
-  function puzzleRoll(state,manual,random=Math.random,direction=null) {
+  function puzzleRoll(state,manual,random=Math.random,direction=null,ask=false) {
     if(state.done!==null||state.faces) throw Error('振るのは1回だけです');
-    const dice=state.ids.map(i=>state.dice[state.turn][i]);
-    const faces=manual||dice.map(d=>d[Math.floor(random()*6)]);
+    const dice=state.ids.map(i=>state.dice[state.turn][i]),e=state.effects[state.turn];
+    const faces=manual||dice.map(d=>d[randomIndex(random)]);
     if(faces.length!==dice.length || !dice.every((d,j)=>d.includes(faces[j]))) throw Error('出目が合いません');
-    const pose=state.directional?(manual?direction:Math.floor(random()*6)):null;
-    if(state.directional&&(!Number.isInteger(pose)||!postures[pose]))throw Error('向きを確認してね');
-    return {...state,faces:faces.slice(),pose};
+    const pose=state.directional?e.force??(manual?direction:randomIndex(random)):null;
+    if(state.directional&&e.force==null&&(!Number.isInteger(pose)||!postures[pose]))throw Error('向きを確認してね');
+    const pending=Math.min(e.reroll,faces.length);
+    const rolled={...state,faces:faces.slice(),pose,trail:[pose],pending,retry:e.force==null?e.retry:0,
+      notes:e.reroll&&!pending?['0個なので振り直しなし']:[]};
+    return pending&&!ask?redirect(rolled,redirectPick(rolled),random):rolled;
+  }
+  // 対象はダイス番号でなくその番の出目の位置。新しい目を見る前にまとめて確定する。
+  function redirectPick(state) {
+    if(!state.pending)return [];
+    let min=Infinity, selected=[];
+    for(const ids of choices(state.ids.length,state.pending)) {
+      const rest=state.faces.filter((_,i)=>!ids.includes(i));
+      const candidate={...state,pending:0,faces:rest,ids:state.ids.filter((_,i)=>!ids.includes(i))};
+      const score=bestMove(candidate).value;
+      if(score<min){min=score;selected=ids}
+    }
+    return selected;
+  }
+  function redirect(state,targets,random=Math.random) {
+    if(!state.pending||targets.length!==state.pending||new Set(targets).size!==targets.length||
+      targets.some(i=>!Number.isInteger(i)||!state.faces[i]))throw Error('振り直す出目を選んでください');
+    const faces=state.faces.slice();
+    const changes=targets.map(i=>{
+      const id=state.ids[i],before=faces[i];
+      faces[i]=state.dice[state.turn][id][randomIndex(random)];
+      return `左から${i+1}つ目 ${before}→${faces[i]}`;
+    });
+    return {...state,faces,pending:0,notes:[...state.notes,'相手の指定で振り直し　'+changes.join('、')]};
+  }
+  function retryPose(state,random=Math.random) {
+    if(state.done!==null||!state.faces||state.pending||!state.retry)throw Error('向きの振り直しはできません');
+    const pose=randomIndex(random);
+    return {...state,pose,retry:state.retry-1,trail:[...state.trail,pose],
+      notes:[...state.notes,`向きの振り直し　${poseName(state.pose)}→${poseName(pose)}`]};
+  }
+  function wantsRetry(state) {
+    if(!state.retry||!state.faces||state.pending)return false;
+    const mean=poses.reduce((s,_,pose)=>s+bestMove({...state,pose,trail:[...state.trail,pose]}).value,0)/6;
+    return mean>bestMove(state).value+1e-6;
   }
   const group=(arr,mask)=>arr.filter((_,j)=>mask&(1<<j));
   function allocations(state) {
     const result=new Map();
-    if(!state.faces||state.done!==null) return result;
+    if(!state.faces||state.pending||state.done!==null) return result;
     const p=state.turn,moves=state.hands[p],advanced=state.directional;
     const fits=moves.map((m,i)=>{
       const sets=[];
-      if(advanced?(!columns.has(m)||state.rest[p]&(1<<i)):!useful(m))return sets;
-      const per=advanced&&columns.get(m).per;
+      if(advanced?!selectable(state,p,i):!useful(m))return sets;
+      const per=advanced&&battleRules.get(m).per;
       for(let mask=1;mask<(1<<state.faces.length);mask++){
         if(!per&&sets.some(x=>(x&mask)===x)) continue;
         if(enough(m.cost,group(state.faces,mask))) sets.push(mask);
@@ -1044,6 +1283,7 @@ const Notebook = (() => {
     });
     function assign(index,mask,taken,parts,extra) {
       if(index===4) {
+        if(mask&&state.goal>=0&&(!(mask&(1<<state.goal))||state.effects[p].pin>=0&&mask!==(1<<state.goal)))return;
         const used=group(state.faces,taken).length;
         const old=result.get(mask);
         if(!old||extra>old.extra||(extra===old.extra&&old.used>used))result.set(mask,{mask,used,parts,extra});
@@ -1051,71 +1291,303 @@ const Notebook = (() => {
       }
       assign(index+1,mask,taken,[...parts,0],extra);
       for(const pack of fits[index]) if(!(pack&taken)) {
-        const rule=advanced&&columns.get(moves[index]);
-        const mult=rule?.per&&rule.mask.includes(poses[state.pose])?rule.extra*copies(group(state.faces,pack).join(''),rule.per):0;
+        const rule=advanced&&battleRules.get(moves[index]);
+        const mult=rule?.per&&inPose(rule.mask,state.pose)?rule.extra*copies(group(state.faces,pack).join(''),rule.per):0;
         assign(index+1,mask|(1<<index),taken|pack,[...parts,pack],extra+mult);
       }
     }
     assign(0,0,0,[],0);
     return result;
   }
-  function tally(state,mask,ways=allocations(state)) {
+
+  // 追加抽選は決定時に限る。候補の評価や再描画では乱数を使わない。
+  const maxExtra=63;
+  function prevent(total,guard,e,trail) {
+    const left=Math.max(0,total-guard);
+    return e.immune||e.float&&trail.some(i=>i===4||i===5)||left<=e.threshold?0:left;
+  }
+  function directionResult(state,mask,ways,random) {
+    const p=state.turn,q=1-p,defense=state.effects[p],pose=state.pose;
+    const own=effects(),other=effects(),hp=state.hp,weak=state.weak[q];
+    const dice=state.ids.map(i=>state.dice[p][i]);
+    const notes=state.notes.slice(),pending=[],failed=[];
+    let raw=0,facing=0,bonus=0,damage=0,loss=0,heal=0,guard=0,ownDice=0,otherDice=0;
+    let estimate=0,limit=false,rush=null,gas=false,change=false,miss=!mask&&state.goal>=0;
+    if(miss)failed.push(state.hands[p][state.goal].name+'はエネ不足');
+    function hit(base,add,boost,trail) {
+      raw+=base+add;facing+=add;bonus+=boost;
+      damage+=prevent(base+add+boost,state.guards[q],defense,trail);
+    }
+    const sleeping=dir=>defense.sleep&&inPose('伏左右',dir);
+    const nextPose=()=>defense.force??randomIndex(random);
+    const parts=ways.get(mask).parts;
+    for(const [i,pack] of parts.entries()) {
+      if(!pack)continue;
+      const m=state.hands[p][i],r=battleRules.get(m),faces=group(state.faces,pack);
+      if(!r||!enough(m.cost,faces))throw Error('使えない組み合わせです');
+      if(sleeping(pose)||inPose(r.fail,pose)) {
+        failed.push(m.name+'は'+(sleeping(pose)?'眠りで':'向きで')+'失敗');
+        continue;
+      }
+      const condition=(!r.ownMiss||state.miss[p])&&(!r.theirMiss||state.miss[q])&&
+        (!r.gas||state.gas[p])&&(!r.unhurt||!state.hit[p])&&
+        (!r.dragon||['S11','T02e'].includes(state.sets[q]));
+      const x=numbers(m,r,faces,pose,hp[p],hp[q],weak,0,condition);
+      const trail=state.trail.slice();
+      let add=x.bonus;
+      if(r.reflect) {
+        const target=state.last[q];
+        x.base=basic(target);
+        add=x.apply?x.base:0;
+        x.plus=x.base>0&&m.type===weak?20:0;
+        notes.push(`反射　${target.name}の基本${x.base}${x.apply?'×2':''}`);
+      }
+      if(m.name==='どくガス')gas=true;
+      if(r.checks&&pose>=0) {
+        if(!random) {
+          pending.push(`あと${r.checks-1}回向きを抽選`);
+          const chance=defense.force==null?r.mask.length/6:Number(x.apply);
+          estimate+=(r.checks-1)*r.extra*chance;
+        } else {
+          for(let j=1;j<r.checks;j++) {
+            const d=nextPose();trail.push(d);
+            if(inPose(r.mask,d))add+=r.extra;
+          }
+          notes.push(`${m.name}　${[pose,...trail.slice(state.trail.length)].map(poseName).join('・')}　追加${add}`);
+        }
+      }
+      if(x.apply&&r.chain) {
+        if(!random) {
+          pending.push('向きが続くと＋30ずつ');estimate+=r.extra;
+        } else {
+          let count=0,again=true;
+          while(again&&count<maxExtra) {
+            if(!defense.float&&damage+prevent(x.base+add+x.plus,state.guards[q],defense,trail)>=hp[q])break;
+            const d=nextPose();trail.push(d);count++;
+            again=inPose(r.mask,d);
+            if(again)add+=r.extra;
+          }
+          if(again&&count===maxExtra)limit=true;
+          notes.push(`${m.name}　追加${add/r.extra}回（＋${add}）${again?'':' ・ '+poseName(trail.at(-1))+'で終了'}`);
+        }
+      }
+      if(x.apply&&r.opponent) {
+        const [n,mask,value]=r.opponent;
+        if(!random){pending.push(`相手の向き×${n}`);estimate+=n*value*mask.length/6}
+        else {
+          const draws=Array.from({length:n},()=>randomIndex(random));
+          const extra=draws.filter(d=>inPose(mask,d)).length*value;
+          add+=extra;
+          notes.push(`相手の向き　${draws.map(poseName).join('・')}　追加${extra}`);
+        }
+      }
+      if(x.apply&&r.colors) {
+        if(!random){pending.push('相手の3個の最多色を抽選');estimate+=20}
+        else {
+          const draws=state.dice[q].map(die=>die[randomIndex(random)]),all=draws.join('');
+          const n=Math.max(...[...new Set(all)].map(t=>copies(all,t)));
+          add+=10*n;notes.push(`相手の3個　${draws.join('・')}　最多${n}個で＋${10*n}`);
+        }
+      }
+      if(x.apply&&r.rush) {
+        rush=m;
+        if(!random){pending.push('エネと向きで連続判定');estimate+=odds(m.cost,dice).p*basic(m)}
+      }
+      hit(x.base,add,x.plus,trail);
+      loss+=x.loss;heal+=x.heal;guard+=x.shield;ownDice+=x.ownDice;otherDice+=x.otherDice;
+      own.retry+=r.alwaysRetry||0;
+      if(!x.apply)continue;
+      if(r.pin)other.choose=true;
+      if(r.change)change=true;
+      if(r.keep)own.force=pose;
+      if(r.lock)other.lock=true;
+      if(r.force!=null&&other.force!==-1)other.force=r.force;
+      if(r.threshold)other.threshold=Math.max(other.threshold,r.threshold);
+      for(const key of ['immune','float','sleep'])if(r[key])other[key]=true;
+      own.retry+=r.retry||0;
+      other.reroll+=r.reroll||0;
+    }
+
+    // 最初の攻撃だけは手番のダイスを他のワザと分け合う。以降はこのワザ専用に全個を振り直す。
+    // 弱点なし。エネ不足では0、向きだけが不一致なら最後の20も数える。
+    if(rush&&random) {
+      const r=battleRules.get(rush),log=[];
+      let again=true,hits=1;
+      while(again&&damage<hp[q]&&log.length<maxExtra) {
+        const f=dice.map(die=>die[randomIndex(random)]),d=nextPose();
+        miss=!enough(rush.cost,f);
+        const success=!miss&&!sleeping(d);
+        if(success){hit(basic(rush),0,0,[d]);hits++}
+        again=success&&inPose(r.mask,d);
+        log.push(`${f.join('・')} ${poseName(d)}${!success?sleeping(d)?' 眠り':' エネ不足':!again?' 向きで終了':''}`);
+      }
+      if(again&&damage<hp[q])limit=true;
+      notes.push(`${rush.name}　${hits}回命中`+(log.length?'　'+log.join(' → '):''));
+    }
+    const messages=failed.slice();
+    if(change&&!random)messages.push('チップ交換可');
+    if(own.retry)messages.push(`次に向き振り直し${own.retry}回まで`);
+    if(own.force!=null)messages.push(`次も${poseName(own.force)}`);
+    if(other.choose)messages.push(pinTargets(state).length?'相手の次のワザを指定':'指定できるワザなし');
+    if(other.lock)messages.push('相手1枚休み');
+    if(other.force!=null)messages.push(`相手は${poseName(other.force)}`);
+    if(other.reroll)messages.push(`相手の${other.reroll}個を振り直し`);
+    if(other.sleep)messages.push('相手は伏・横で失敗');
+    if(other.float)messages.push('横向きの攻撃を防ぐ');
+    if(other.immune)messages.push('次の攻撃を防ぐ');
+    if(other.threshold)messages.push(`${other.threshold}以下を防ぐ`);
+    if(limit)notes.push('追加抽選の安全上限');
+    const blocked=raw+bonus-damage;
+    if(defense.immune||defense.float&&state.trail.some(i=>i===4||i===5))estimate=0;
+    return {raw,bonus,damage,blocked,loss,heal,guard,facing,ownDice,otherDice,own,other,limit,gas,
+      notes,messages,pending,estimate,change,miss};
+  }
+
+  function tally(state,mask,ways=allocations(state),random=null) {
     if(!ways.has(mask))throw Error('この出目では組み合わせられません');
     const p=state.turn,q=1-p,hp=state.hp,selected=group(state.hands[p],mask);
-    let raw=0,bonus=0,loss=0,heal=0,guard=0,facing=0,ownDice=0,otherDice=0;
-    if(state.directional) {
-      const dice=state.ids.map(i=>state.dice[p][i]);
-      ways.get(mask).parts.forEach((pack,i)=>{
-        if(!pack)return;
-        const r=receipt(state.hands[p][i],group(dice,pack),group(state.faces,pack),state.pose,
-          {hp:hp[p],target:hp[q],weak:state.weak[q]});
-        if(!r?.ok)throw Error('使えない組み合わせです');
-        raw+=r.base+r.bonus;facing+=r.bonus;bonus+=r.plus;heal+=r.heal;
-        loss+=r.loss;guard+=r.shield;ownDice+=r.ownDice;otherDice+=r.otherDice;
-      });
-    } else for(const m of selected) {
-      raw+=m.value;
-      if(m.value && !m.noBoost && m.type===state.weak[q]) bonus+=20;
-      loss+=m.loss;heal+=m.heal;guard+=m.guard;
+    let x;
+    if(state.directional) x=directionResult(state,mask,ways,random);
+    else {
+      let raw=0,bonus=0,loss=0,heal=0,guard=0;
+      for(const m of selected) {
+        raw+=m.value;
+        if(m.value&&!m.noBoost&&m.type===state.weak[q])bonus+=20;
+        loss+=m.loss;heal+=m.heal;guard+=m.guard;
+      }
+      const blocked=Math.min(raw+bonus,state.guards[q]);
+      x={raw,bonus,loss,heal,guard,blocked,damage:raw+bonus-blocked,facing:0,ownDice:0,otherDice:0,
+        notes:[],messages:[],pending:[]};
     }
-    const blocked=Math.min(raw+bonus,state.guards[q]);
-    const damage=raw+bonus-blocked;
     const nextHp=hp.slice();
-    nextHp[p]=Math.max(0,Math.min(120,hp[p]+heal)-loss);
-    nextHp[q]=Math.max(0,hp[q]-damage);
-    return {selected,raw,bonus,loss,guard,heal:Math.min(120-hp[p],heal),blocked,damage,nextHp,facing,ownDice,otherDice};
+    nextHp[p]=Math.max(0,Math.min(120,hp[p]+x.heal)-x.loss);
+    nextHp[q]=Math.max(0,hp[q]-x.damage);
+    return {...x,selected,nextHp,heal:Math.min(120-hp[p],x.heal)};
   }
-  function autoPick(state,ways=allocations(state)) {
-    let best=-1e6,chosen=0;
-    if(!state.faces||state.done!==null) return null;
+  function bestMove(state,ways=allocations(state)) {
+    let best=-Infinity,chosen=0;
     const p=state.turn,q=1-p;
-    for(const mask of ways.keys()){
-      if(!mask) continue;
+    for(const mask of ways.keys()) {
+      if(!mask)continue;
       const x=tally(state,mask,ways);
-      const value= (x.nextHp[q]===0?2000:0)-(x.nextHp[p]===0?3000:0)+
-        Math.min(x.damage,state.hp[q])+x.heal-x.loss+x.guard*(state.hp[p]<=30?1.1:0.55)+
-        (state.directional?(x.ownDice-x.otherDice)*8-2*x.selected.length:0);
+      const e=x.other;
+      const benefit=state.directional?x.estimate+(x.ownDice-x.otherDice)*8-2*x.selected.length+
+        e.reroll*6+x.own.retry*5+(e.immune?26:0)+(e.float?9:0)+(e.sleep?16:0)+
+        (e.lock?8:0)+(e.choose?12:0)+(e.force!=null?8:0)+e.threshold*0.38:0;
+      const value=(x.nextHp[q]===0?2000:0)-(x.nextHp[p]===0?3000:0)+
+        Math.min(x.damage,state.hp[q])+x.heal-x.loss+x.guard*(state.hp[p]<=30?1.1:0.55)+benefit;
       if(value>best){best=value;chosen=mask}
     }
-    return chosen;
+    return {value:chosen?best:0,mask:chosen};
   }
-  function settle(state,mask) {
-    const ways=allocations(state);
-    if(!ways.has(mask)||(!mask&&ways.size>1)) throw Error('ダイスを分けて使える組をえらんでね');
-    const p=state.turn,q=1-p,x=tally(state,mask,ways);
-    const guards=[0,0];guards[p]=x.guard;
-    const rest=state.rest.slice(),delta=state.delta.slice();
-    if(state.directional) {
-      rest[p]=mask;
-      delta[p]=x.ownDice;
-      delta[q]+=x.otherDice;
+  function autoPick(state,ways=allocations(state)) {
+    if(!state.faces||state.done!==null||state.pending)return null;
+    return bestMove(state,ways).mask;
+  }
+
+  function lockTargets(state) {
+    const q=1-state.turn;
+    const candidates=state.hands[q].flatMap((m,i)=>supports(m)?[i]:[]);
+    return candidates.sort((a,b)=>{
+      const score=i=>{
+        if(state.rest[q]&(1<<i))return -1;
+        const m=state.hands[q][i],r=battleRules.get(m);
+        return odds(m.cost,state.dice[q]).p*(10+basic(m)+r.extra*r.mask.length/6);
+      };
+      return score(b)-score(a);
+    });
+  }
+
+  // 「へんげぎり」は対戦中だけ、選んだ1個のチップ4面に限る。準備中の手持ちは書き換えない。
+  function replaceChips(state,change) {
+    const p=state.turn,dice=state.dice[p].slice();
+    if(!change)return dice;
+    const {id,row}=change;
+    if(!Number.isInteger(id)||!dice[id]||!Array.isArray(row)||row.length!==6||
+      row[0]!==dice[id][0]||row[1]!==dice[id][1])throw Error('ダイスの本体は変えられません');
+    dice[id]=row.slice();
+    spare(state.inventory[p],dice);
+    return dice;
+  }
+  function chipOptions(state,change,face) {
+    if(![2,3,4,5].includes(face))throw Error('チップの面を選んでね');
+    const dice=replaceChips(state,change);
+    const free=spare(state.inventory[state.turn],dice);
+    return [...new Set([change.row[face],...free[slots[face]]])];
+  }
+  function chooseChips(state,mask) {
+    const p=state.turn,cache=new Map();
+    function score(dice) {
+      return state.hands[p].reduce((v,m,i)=>v+(!supports(m)||mask&(1<<i)?0:
+        (basic(m)+10+(state.weak[1-p]===m.type?20:0))*odds(m.cost,dice,cache).p),0);
     }
-    const done=winner(x.nextHp)??(state.number>=120?'limit':delta[q]<-3?'range':null);
-    const next={...state,hp:x.nextHp,turn:q,number:state.number+1,guards,done,rest,delta,faces:null,pose:null};
-    next.ids=selectDice(next);
+    let best=score(state.dice[p]),choice=null;
+    for(const [id,die] of state.dice[p].entries()) {
+      const edit={id,row:die.slice()};
+      let current=score(state.dice[p]);
+      for(const f of [2,3,4,5]) {
+        let keep=edit.row[f];
+        for(const face of chipOptions(state,edit,f)) {
+          edit.row[f]=face;
+          const s=score(replaceChips(state,edit));
+          if(s>current+1e-7){current=s;keep=face}
+        }
+        edit.row[f]=keep;
+      }
+      if(current>best+1e-7){best=current;choice=edit}
+    }
+    return choice;
+  }
+  function settle(state,mask,random=Math.random,lock=null,replacement=undefined,lastIndex=null) {
+    const ways=allocations(state);
+    if(!ways.has(mask)||(!mask&&ways.size>1))throw Error('ダイスを分けて使える組をえらんでね');
+    const p=state.turn,q=1-p,x=tally(state,mask,ways,random);
+    const guards=[0,0];guards[p]=x.guard;
+    const rest=state.rest.slice(),delta=state.delta.slice(),gas=state.gas.slice(),hit=state.hit.slice();
+    const nextEffects=[effects(),effects()],dice=state.dice.slice(),last=state.last.slice(),miss=state.miss.slice();
+    if(!x.change&&replacement)throw Error('今はチップを交換できません');
+    if(x.change) {
+      const edit=replacement===undefined?chooseChips(state,mask):replacement;
+      dice[p]=replaceChips(state,edit);
+      const diff=edit&&edit.row.flatMap((face,f)=>{
+        const before=state.dice[p][edit.id][f];
+        return before===face?[]:[before+'→'+face];
+      });
+      x.notes.push(diff?.length?`${edit.id+1}番のチップ交換　${diff.join('、')}`:'チップ交換なし');
+    }
+    if(state.directional) {
+      rest[p]=mask||(state.goal>=0?1<<state.goal:0);delta[p]=x.ownDice;delta[q]+=x.otherDice;
+      miss[p]=x.miss;
+      if(lastIndex!=null&&(!Number.isInteger(lastIndex)||lastIndex<0||lastIndex>3||!(mask&(1<<lastIndex))))throw Error('最後の選択を確認してください');
+      last[p]=lastIndex!=null?state.hands[p][lastIndex]:x.selected.at(-1)??state.hands[p][state.goal]??null;
+      if(x.selected.length>1&&state.hands[q].some(m=>battleRules.get(m)?.reflect))x.notes.push('最後の1枚　'+last[p].name);
+      gas[p]=x.gas;hit[q]=x.damage>0;
+      nextEffects[p]=x.own;
+      const dest=nextEffects[q]={...x.other,force:x.other.force??state.effects[q].force,retry:state.effects[q].retry};
+      if(dest.choose) {
+        const targets=pinTargets(state);
+        if(lock!=null&&!targets.includes(lock))throw Error('次に使えるワザを選んでください');
+        if(targets.length) {
+          dest.pin=lock??targets[0];
+          x.notes.push('相手は次に「'+state.hands[q][dest.pin].name+'」を使う');
+        }
+      }
+      if(dest.lock) {
+        const targets=lockTargets(state);
+        if(lock!=null&&!targets.includes(lock))throw Error('相手のワザを確認してください');
+        const index=lock??targets[0];
+        dest.lock=1<<index;
+        x.notes.push('次の番は「'+state.hands[q][index].name+'」が休み');
+      }
+    }
+    const done=x.limit?'chain':winner(x.nextHp)??(state.number>=120?'limit':delta[q]<-3||delta[q]>4?'range':null);
+    const next={...state,hp:x.nextHp,turn:q,number:state.number+1,guards,done,rest,delta,gas,hit,dice,miss,last,effects:nextEffects,
+      faces:null,pose:null,retry:0,pending:0,trail:[],notes:[]};
+    prepare(next);
     return {state:next,line:{...x,turn:p,number:state.number,faces:state.faces,ids:state.ids,pose:state.pose,parts:ways.get(mask).parts}};
   }
-  const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles,chooseDice,selectDice};
+  const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles,chooseDice,selectDice,
+    supports,size:battleRules.size,poseName,plusSign,basic,specialHint,redirect,redirectPick,retryPose,wantsRetry,lockTargets,maxExtra,chipOptions,chooseChips,aim,pinTargets};
 
   return {kits,puzzle,worksheet,directionSetting,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
     maximum,fresh,rowsFor,tips,advice,record,reminder,winner};
@@ -1203,7 +1675,7 @@ function diceMusic(name) {
   let digital=true,directional=true,byHand=false,game=null;
   const recommend=(cfg,keep)=>Notebook.recommend(cfg,keep,directional?'direction':digital);
   const otherPlans={};
-  const available=m=>directional?Notebook.worksheet.supports(m):puzzle.useful(m);
+  const available=m=>directional?puzzle.supports(m):puzzle.useful(m);
   const $=selector=>document.querySelector(selector);
   const app=$('#app'), sheet=$('#sheet'), notice=$('#notice');
   const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1395,12 +1867,37 @@ function diceMusic(name) {
         ${!k.steps?`<button class="dice-link" data-act="math" data-key="${i}">1手の試算 ${symbols.arrow}</button>`:''}</div>
     </article>`;
   }
+
+  // 体験用の4枚は手持ちの中から固定し、3個の面は通常の組みかえと同じ探索で選ぶ。
+  const examples=[
+    ['連続攻撃 と 振り直し','エレキラッシュ × ほりかえす・ジュエルフラッシュ',['S04',2,0,1,3],['T02c',2,8,0,6]],
+    ['向きの連続 と 防御','サンダーチェイン × タイラントシールド',['T01d',8,2,5,0],['T02d',2,6,7,0]],
+    ['個数アップ と 妨害','ヒートアップ × やどりぎのタネ・くさむすび',['S02',1,0,2,4],['S01',2,3,0,5]],
+    ['振り直し と 空の守り','チャンスタックル × ふわふわひこう',['T02f',1,7,5,6],['S10',1,4,2,0]],
+    ['チップ交換 と 回復','へんげぎり × どくガス・どくどくヒール',['T02a',1,3,5,0],['T01f',0,2,6,1]],
+    ['ワザの指定 と 反射','そそのかす × リフレクション',['T02c',3,8,0,1],['S06',6,3,5,0]],
+    ['エネ不足の後の攻撃','ぎゃくじょうスイング × いやがらせベノム',['T01a',6,3,2,0],['T01f',8,1,0,2]]
+  ];
+  let savedSetup=null;
+  function exampleSheet() {
+    showSheet('特殊ワザをためす',`<p>左右の組をまとめてセットします。上の組なら1Pが連続攻撃、相手は振り直しを使えるよ。</p>
+      <div class="samples">${examples.map(([title,short],i)=>`<button data-act="sampleteam" data-key="${i}"><span class="grow"><b>${title}</b><small>${short}</small></span>${symbols.arrow}</button>`).join('')}</div>
+      <p>手持ちのたんけんはA・B両方。選んだ後も組みかえられます。</p>`,
+      `${savedSetup?'<button class="text" data-act="restoreteam">元の組に戻す</button>':''}<button class="quiet" data-act="close">とじる</button>`);
+  }
+  function exampleTeam(index) {
+    savedSetup??=plans;
+    plans=examples[index].slice(2).map(([id,...ids])=>recommend(Notebook.directionSetting(id),[ids]));
+    mobile=0;
+    sheet.close();setup();
+  }
   function setup() {
     sound.stop();entry=null;game=null;
     document.querySelectorAll('.pages button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===(directional?'direction':digital?'digital':'physical'))));
     const issue=digital?plans.map((p,i)=>puzzle.check(p,directional)?side(i)+'　'+puzzle.check(p,directional):'').filter(Boolean):[];
     app.innerHTML=`<section class="intro"><div><h2>${digital?'出目パズル対戦 <small class="variant">独自ルール</small>':'実物で対戦を記録'}</h2><p>${directional?'向きと出目を見て、ダイスをワザに分けよう。先攻の最初は2個！':digital?'振ったダイスを分けて、いくつのワザを出せるかな？':'手元のセットをえらぼう。おすすめから始められるよ。'}</p></div>
       ${pick('mode',mode,[['cpu',symbols.robot+(digital?'CPUと対戦':'CPUに相談')],['pair',symbols.pair+(digital?'ふたりで対戦':'ふたりで記録')]],'modes')}</section>
+      ${directional?`<div class="specialbar"><button class="text" data-act="special">${symbols.star}特殊ワザをためす ${symbols.arrow}</button><span>連続攻撃・振り直し など</span></div>`:''}
       ${pick('mobile',mobile,plans.map((p,i)=>[i,side(i)+'　'+playerName(p)]),'mobilepick')}
       <div class="pair">${plans.map(readyCard).join('')}</div>
       ${issue.map(msg=>`<p class="warning">${msg}</p>`).join('')}
@@ -1476,7 +1973,7 @@ function diceMusic(name) {
         <div class="list">${hand.map((m,j)=>{
           const checked=sel.includes(j), o=odds(m.cost,visible);
           return `<button class="checkmove" data-act="pick" data-key="${j}" aria-pressed="${checked}"${off(hand.length===4||(!checked&&sel.length>=4))}>
-            <span class="tick">${checked?symbols.check:''}</span><span class="grow"><b>${m.name}</b><small>${m.cost==='進'?'進化サイコロ':digital&&!available(m)?'この対戦では対象外':`${m.type}タイプ ・ 基本 ${m.value}`}</small></span>
+            <span class="tick">${checked?symbols.check:''}</span><span class="grow"><b>${m.name}</b><small>${m.cost==='進'?'進化サイコロ':digital&&!available(m)?'この対戦では対象外':`${m.type}タイプ ・ 基本 ${directional?puzzle.basic(m):m.value}${directional&&puzzle.specialHint(m)?' ・ '+puzzle.specialHint(m):''}`}</small></span>
             ${cost(m)}<span class="chance">${explainOdds(o)}<small>${o.hit} / ${o.total}</small></span></button>`;
         }).join('')}</div>
         <button class="quiet wide" data-act="fit"${off(!correct)}>この4枚でダイスを組み直す</button>`;
@@ -1568,7 +2065,7 @@ function diceMusic(name) {
       ${!fromBook&&m?`<label class="field">先に1枚えらぶ<select data-input="mathmove">
         ${list.map((x,j)=>`<option value="${j}"${toggle(index===j)}${off(!math.supports(x))}>${x.name}${math.supports(x)?'':'（対象外）'}</option>`).join('')}</select></label>`:''}
       ${form}
-      ${skip.length?`<p class="warning">試算の対象外　${skip.map(x=>x.name).join('、')}。実物のカードで確認してください。</p>`:''}
+      ${skip.length?`<p class="warning">試算の対象外　${skip.map(x=>x.name).join('、')}。向きつき対戦では決定後に判定します。</p>`:''}
       <small>1回の数値だけを比較します。向きの確率、相手の特殊効果や複数手の処理は含めません。対戦や記録のHPには反映しません。</small>`,
       `<button class="primary" data-act="${fromBook?'mathreturn':'close'}">${fromBook?'記入に戻る':'とじる'}</button>`,same);
   }
@@ -1679,13 +2176,13 @@ function diceMusic(name) {
   }
 
 
-  let picked=0, manual=[], manualPose=null, rounds=[], cpuTimer=null;
+  let picked=0, manual=[], manualPose=null, rounds=[], cpuTimer=null,targets=[],chipEdit=null,order=[];
   const computer=()=>mode==='cpu'&&game?.turn===1;
   function puzzleHelp() {
     showSheet('出目パズルのあそび方',`<div class="reader">
       <h3>1　画面だけで遊べます</h3>
       <p>「CPUと対戦」か「ふたりで対戦」をえらび、対戦スタート。おすすめはセットの中から計算します。「組みかえ」でワザやダイスを変えられます。</p>
-      <p>「1手の試算」では先にワザを1枚選び、2個か3個の出目と6通りの向きを比べます。簡易対戦とは別の計算欄です。</p>
+      <p>「特殊ワザをためす」なら7組から選べます。向きつき対戦は23セット・207件。「1手の試算」は追加の抽選がいらない123件用です。</p>
       <p>音を出したいときは、上のスピーカーを押してオンにします。BGMと効果音は別々に切り替えられます。</p>
       <h3>2　ダイスの出目を分けよう</h3>
       <p>振ってから、出せるワザをタップ。別のダイスが残れば、同じ番にもうひとつ選べます。どのダイスを使うかは自動で割り当てます。同じワザは1度まで。もう一度タップするとはずせます。</p>
@@ -1696,10 +2193,14 @@ function diceMusic(name) {
       <p>プラコロの実物とは手順も判定も異なります。攻撃で相手の弱点をつくと20を足します。エレキラッシュは対象外です。</p>
       <h3>向きつき対戦</h3>
       <p>先攻の最初だけ2個。いつもは3個です。少ない番は使うダイスを自分で変えられます。ダイスといっしょに向きが1つ決まり、同じ番に選ぶワザすべてで使います。前の自分の番に出したワザは1回休み。出せなければ「交代する」で次の番に戻ります。</p>
-      <p>向きと出目の両方を見て、出すワザを決めよう。エネの数で変わる追加分は、そのワザに割り当てた分を数えます。複数なら「決定」の横の合計を見てね。ダイスの減少は重ねて次の対象の番だけ。0個なら向きだけを振ります。個数が負になったら未決着です。</p>
+      <p>向きと出目の両方を見て、出すワザを決めよう。エネの数で変わる追加分は、そのワザに割り当てた分を数えます。複数なら「決定」の横の合計を見てね。個数の増減は次の番だけ。増えたら同じダイスでもう1周、0個なら向きだけです。</p>
+      <h3>特殊ワザを出してみよう</h3>
+      <p>「仮」は追加抽選の前の数値です。決定すると自動で続きを振ります。「出目とワザ」を開くと結果が読めます。エレキラッシュは雷が2つあれば20。立ちかあおむけならもう一度エネと向きを振ります。サンダーチェインは向きだけです。</p>
+      <p>相手の出目を振り直させるときは、画面に出た人が対象を選びます。CPUの出目も選べるよ。自分の向きを振り直せる番は、決定の前に使ってね。「へんげぎり」はダイス1個のチップを手持ちから交換できます。</p>
+      <p>「ねらう1枚」が出たら、振る前に選びます。足りなければ交代。そろえば残りも使えます。「そそのかす」で指定された番はその1枚だけ。反射は相手が最後に選んだワザの基本値を使います。</p>
       <h3>簡易対戦</h3><p>全員毎回3個。前の番のワザも使えます。向きや個数変更は使いません。</p>
-      <p>表示した回復は最大120まで、反動は回復後に、軽減は次に受ける合計に1回だけ適用します。進化、反射、振り直し等は使いません。対象外と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
-      <p>実物入力のときは、人の番だけ各ダイスの目を入力します。実物のルールに沿って対戦を記録したいときは「実物ノート」へ。</p></div>`,
+      <p>簡易対戦の軽減は合計に1回だけ。反射や振り直しは向きつき対戦で使えます。どちらも回復は最大120まで、反動は回復後に引きます。対象外と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
+      <p>実物入力のときは、人の番だけ最初の出目を入力します。追加抽選や振り直しは画面にまかせてね。実物のルールに沿って対戦を記録したいときは「実物ノート」へ。</p></div>`,
       `<button class="quiet" data-act="sources">資料と確率</button><button class="primary" data-act="close">わかった</button>`);
   }
   function confirmEnd(next) {
@@ -1710,46 +2211,79 @@ function diceMusic(name) {
     notice.textContent='';
     clearTimeout(cpuTimer);
     game=puzzle.start(plans,first==='draw'?Math.floor(Math.random()*2):Number(first),directional);
-    rounds=[];picked=0;manual=[];manualPose=null;historyOpen=false;
+    rounds=[];picked=0;manual=[];manualPose=null;historyOpen=false;targets=[];chipEdit=null;order=[];
     sound.begin();
     playView();window.scrollTo(0,0);runComputer();
   }
+
+  function cpuChoice() {
+    if(!game.pending&&!puzzle.wantsRetry(game))picked=puzzle.autoPick(game);
+    playView();runComputer();
+  }
   function runComputer() {
     clearTimeout(cpuTimer);
-    if(!game||game.done!==null||!computer()) return;
+    if(!game||game.done!==null||!computer()||game.pending)return;
     const turn=game;
     cpuTimer=setTimeout(()=>{
-      if(game!==turn) return;
+      if(game!==turn)return;
       if(sheet.open){runComputer();return}
       if(!game.faces) {
-        game=puzzle.roll(game);sound.start('roll');
-        picked=puzzle.autoPick(game);
-        playView();runComputer();
+        // CPUが振った出目を1Pが指定する場合は、人の入力までタイマーを止める。
+        game=puzzle.roll(game,null,Math.random,null,true);sound.start('roll');
+        cpuChoice();
+      } else if(puzzle.wantsRetry(game)) {
+        game=puzzle.retryPose(game);sound.start('roll');cpuChoice();
       } else submitPuzzle();
     },game.faces?1350:740);
   }
   function submitPuzzle() {
-    const next=puzzle.settle(game,picked);
+    const lock=$('#lockcard');
+    const next=puzzle.settle(game,picked,Math.random,lock?Number(lock.value):null,computer()?undefined:chipEdit,order.at(-1)??null);
+    chipEdit=null;
     rounds.push(next.line);
-    game=next.state;manual=[];manualPose=null;picked=0;
+    game=next.state;manual=[];manualPose=null;picked=0;targets=[];order=[];
     sound.action(next.line,game.done);
     playView();window.scrollTo(0,0);runComputer();
   }
   function brief(row) {
     const results=[];
-    if(row.raw) results.push(`${row.damage}ダメージ`);
-    if(row.facing) results.push(`向き＋${row.facing}込み`);
-    if(row.ownDice)results.push(`次の自分は${-row.ownDice}個減`);
-    if(row.otherDice)results.push(`次の相手は${-row.otherDice}個減`);
-    if(row.bonus) results.push(`弱点＋${row.bonus}`);
-    if(row.blocked) results.push(`軽減−${row.blocked}`);
-    if(row.heal) results.push(`回復＋${row.heal}`);
-    if(row.loss) results.push(`反動−${row.loss}`);
-    if(row.guard) results.push(`次は${row.guard}軽減`);
-    return results.join(' ・ ')||'ダメージなし';
+    if(row.raw)results.push(`${row.pending.length?'仮 ':''}${row.damage}ダメージ`);
+    if(row.facing)results.push(`向き＋${row.facing}込み`);
+    if(row.ownDice)results.push(`次の自分は${puzzle.plusSign(row.ownDice)}個`);
+    if(row.otherDice)results.push(`次の相手は${puzzle.plusSign(row.otherDice)}個`);
+    if(row.bonus)results.push(`弱点＋${row.bonus}`);
+    if(row.blocked)results.push(`軽減−${row.blocked}`);
+    if(row.heal)results.push(`回復＋${row.heal}`);
+    if(row.loss)results.push(`反動−${row.loss}`);
+    if(row.guard)results.push(`次は${row.guard}軽減`);
+    return [...results,...row.messages,...row.pending].join(' ・ ')||'ダメージなし';
   }
   function lineText(row) {
-    return `<b>${side(row.turn)}　${row.pose!=null?math.postures[row.pose]+'・':''}${row.selected.map(m=>m.name).join(' ＋ ')||'そろわず'}</b>　${brief(row)}`;
+    return `<b>${side(row.turn)}　${row.pose!=null?puzzle.poseName(row.pose)+'・':''}${row.selected.map(m=>m.name).join(' ＋ ')||'そろわず'}</b>　${brief(row)}
+      ${row.notes.length?`<small>${row.notes.join('<br>')}</small>`:''}`;
+  }
+  function targetsView() {
+    const p=game.turn,need=game.pending;
+    return `<div class="resolve redirect" role="group" aria-label="振り直す出目">
+      <strong>${side(1-p)} が選ぶよ</strong>　${side(p)} の出目を${need}個タップしてね。
+      <div class="targets">${game.faces.map((face,j)=>`<button data-act="playtarget" data-key="${j}" aria-pressed="${targets.includes(j)}">
+        ${pip(face)}<small>${game.ids[j]+1}番・${j+1}投目</small></button>`).join('')}</div>
+      <button class="primary" data-act="playredirect"${off(targets.length!==need)}>選んだ出目を振り直す　${targets.length} / ${need}</button></div>`;
+  }
+  function lockView(choose) {
+    const q=1-game.turn;
+    const list=choose?puzzle.pinTargets(game):puzzle.lockTargets(game);
+    if(!list.length)return '';
+    return `<label class="resolve turnline">${side(q)} の次の番に${choose?'使う':'休む'}ワザを選ぼう
+      <select id="lockcard">${list.map(j=>`<option value="${j}">${game.hands[q][j].name}</option>`).join('')}</select></label>`;
+  }
+
+  function chipView() {
+    return `<div class="resolve chipchange"><b>へんげぎり</b>　1個のチップを取りかえよう
+      <div class="choosepack">${[-1,0,1,2].map(j=>`<button data-act="playchip" data-key="${j}" aria-pressed="${(chipEdit?.id??-1)===j}">${j<0?'そのまま':(j+1)+'番'}</button>`).join('')}</div>
+      ${chipEdit?`<div class="chips">${[2,3,4,5].map(f=>`<label>${f<4?'丸':'四角'}${1+f%2}<select data-input="changechip" data-key="${f}">
+        ${puzzle.chipOptions(game,chipEdit,f).map(face=>`<option value="${face}">${face}</option>`).join('')}</select></label>`).join('')}</div>
+      <small>選べるのは余っているチップだけ。次に振るときから変わります。</small>`:''}</div>`;
   }
   function puzzleScore(i) {
     const hp=game.hp[i];
@@ -1757,51 +2291,65 @@ function diceMusic(name) {
       <span class="flag">${side(i)}</span><small>HP</small><strong>${hp}</strong>
       <span class="weak">弱点 ${pip(game.weak[i])}</span></div>
       <div class="meter"><div style="width:${hp/1.2}%"></div></div>
-      <small>${game.done!==null?'　':[game.turn===i?'いまの番':'',game.guards[i]?`${game.guards[i]}軽減`:'',game.delta[i]?`${game.delta[i]}個`:''].filter(Boolean).join(' ・ ')||'　'}</small></div>`;
+      <small>${game.done!==null?'　':[game.turn===i?'いまの番':'',game.guards[i]?`${game.guards[i]}軽減`:'',game.delta[i]?`${puzzle.plusSign(game.delta[i])}個`:''].filter(Boolean).join(' ・ ')||'　'}</small></div>`;
   }
 
   function puzzleButton(m,i,ways,parts) {
     const p=game.turn, bit=1<<i, selected=!!(picked&bit), allowed=ways.has(picked^bit);
     const effects=[],strong=directional;
-    const resting=!!(game.rest[p]&bit);
+    const resting=!!(game.rest[p]&bit),locked=!!(game.effects[p].lock&bit);
     if(strong&&available(m)&&ways.has(bit)){
       const item=puzzle.tally(game,bit,ways);
-      if(item.raw)effects.push(`攻撃 ${item.raw+item.bonus}`);
+      if(item.raw)effects.push(`${item.pending.length?'仮 ':''}攻撃 ${item.damage}`);
       if(item.heal)effects.push(`回復 ${item.heal}`);
       if(item.loss)effects.push(`反動 ${item.loss}`);
       if(item.guard)effects.push(`軽減 ${item.guard}`);
-      if(item.ownDice)effects.push(`自分${item.ownDice}個`);
-      if(item.otherDice)effects.push(`相手${item.otherDice}個`);
+      if(item.ownDice)effects.push(`自分${puzzle.plusSign(item.ownDice)}個`);
+      if(item.otherDice)effects.push(`相手${puzzle.plusSign(item.otherDice)}個`);
+      effects.push(...item.messages,...item.pending);
       if(!effects.length)effects.push('効果なし');
     } else if(strong) {
-      if(available(m))effects.push(m.value?`基本 ${m.value}`:'向き・効果で変化');
+      if(available(m))effects.push(puzzle.specialHint(m)||(m.value?`基本 ${puzzle.basic(m)}`:'向き・効果で変化'));
     } else {
       if(m.value) effects.push(`攻撃 ${m.value}${!m.noBoost&&m.type===game.weak[1-game.turn]?' ＋20':''}`);
       if(m.loss) effects.push(`反動 ${m.loss}`);
       if(m.guard) effects.push(`軽減 ${m.guard}`);
       if(m.heal) effects.push(`回復 ${m.heal}`);
     }
-    const label=!available(m)?'対象外':resting?'前の番':!game.faces?'':selected?'選択中':allowed?'使える':ways.has(bit)?'重複':'不足';
+    const noTarget=directional&&m.name==='リフレクション'&&!game.last[1-p];
+    const label=!available(m)?'対象外':noTarget?'相手待ち':game.goal>=0&&game.goal!==i&&game.effects[p].pin>=0?'指定外':locked?'封じ':resting?'前の番':!game.faces?'':selected?'選択中':allowed?'使える':game.goal>=0&&!picked&&i!==game.goal?'後で':ways.has(bit)?'重複':'不足';
     return `<button class="bookmove tile" data-act="playpick" data-key="${i}" aria-pressed="${selected}"${off(!allowed||computer())}>
       <span class="grow"><b>${m.name}</b><small>${effects.join('　')||'使えません'}</small></span>
-      ${cost(m)}<span class="selectlabel${resting?' locked':''}">${selected?symbols.check:label}</span></button>`;
+      ${cost(m)}<span class="selectlabel${resting||locked?' locked':''}">${selected?symbols.check:label}</span></button>`;
   }
+
   function directionPanel(cpu,physical) {
     if(!game.directional)return '';
-    const {ids,pose,faces}=game;
-    const num=ids.length,show=faces?pose:manualPose;
-    const value=show==null?'？':math.postures[show];
+    const {ids,pose,faces}=game,e=game.effects[game.turn];
+    const num=ids.length,show=faces?pose:e.force??manualPose;
+    const value=show==null?'？':puzzle.poseName(show);
     const arrow=['↑','↓','◎','⊗','←','→'];
-    const selector=!cpu&&!faces&&(num===2||num===1);
+    const partial=num%3,selector=!cpu&&!faces&&partial,tail=ids.slice(num-partial);
+    const warnings=game.notes.slice();
+    if(game.goal>=0)warnings.push((e.pin>=0?'相手の指定は':'ねらいは')+'「'+game.hands[game.turn][game.goal].name+'」'+(e.pin>=0?' 1枚だけ':!faces?' 不足なら失敗':picked?' 残りも使えます':''));
+    if(e.immune)warnings.push('相手は攻撃を防ぐ');
+    if(e.float)warnings.push('横向きが出ると攻撃は0');
+    if(e.threshold)warnings.push(`軽減後${e.threshold}以下の攻撃は0`);
+    if(e.sleep)warnings.push('うつぶせ・横向きで失敗');
+    if(e.reroll&&!faces)warnings.push('出た後に相手が振り直すよ');
     return `<div class="direction">
-      <span class="compass"><b aria-hidden="true">${arrow[show]||'◇'}</b> 向き　<strong>${value}</strong></span>
-      <span>${game.number===1?'先攻初回':num<3?'個数減':'通常'} ・ ${num}個</span>
+      <span class="compass"><b aria-hidden="true">${arrow[show]||'◇'}</b> ${e.force!=null?'指定':'向き'}　<strong>${value}</strong></span>
+      <span>${game.number===1?'先攻初回':num<3?'個数減':num>3?'個数増':'通常'} ・ ${num}個</span>
+      ${!cpu&&game.retry&&!game.pending?`<button class="retry" data-act="playretry">向きを振り直す　あと${game.retry}回</button>`:''}
       ${selector?`<div class="choosepack">${[0,1,2].map(j=>{
-        const on=num===2?!ids.includes(j):ids.includes(j);
-        return `<button data-act="playdice" data-key="${j}" aria-pressed="${on}">${j+1}番${num===2?'を外す':'を使う'}</button>`;
+        const on=partial===2?!tail.includes(j):tail.includes(j);
+        return `<button data-act="playdice" data-key="${j}" aria-pressed="${on}">${j+1}番${partial===2?'を外す':num>3?'を追加':'を使う'}</button>`;
       }).join('')}</div>`:''}
     </div>
-    ${physical&&!faces?`<div class="choosepose">${math.postures.map((name,i)=>`<button data-act="playpose" data-key="${i}" aria-pressed="${manualPose===i}">${name}</button>`).join('')}</div>`:''}`;
+    ${!cpu&&!faces&&game.goals.length?`<label class="resolve turnline">振る前にねらう1枚
+      <select data-input="aim">${game.goals.map(i=>`<option value="${i}"${toggle(i===game.goal)}>${game.hands[game.turn][i].name}</option>`).join('')}</select></label>`:''}
+    ${warnings.length?`<div class="resolve" aria-live="polite">${warnings.join(' ・ ')}</div>`:''}
+    ${physical&&!faces&&e.force==null?`<div class="choosepose">${math.postures.map((name,i)=>`<button data-act="playpose" data-key="${i}" aria-pressed="${manualPose===i}">${name}</button>`).join('')}</div>`:''}`;
   }
   function playView() {
     const p=game.turn, cpu=computer(), faces=game.faces, ways=puzzle.allocations(game);
@@ -1809,8 +2357,9 @@ function diceMusic(name) {
     const physical=byHand&&!cpu;
     const n=game.ids.length, rolled=faces||manual;
     const empty=ways.size===1;
-    const prompt=cpu?(faces?'CPUがワザをえらんだよ':'CPUが振ります'):!faces?(physical?directional?'向きと出た面を入力しよう':'出た面を3つ入力しよう':directional&&n<3?`${n}個と向きを振ろう`:'ダイスを振ろう'):empty?'使えるワザがないよ':picked?brief(puzzle.tally(game,picked,ways)):'ダイスを分けてワザをえらぼう';
-    const endLabel=typeof done==='number'?side(done)+' の勝ち！':done==='limit'?'120手で終了・未決着':done==='range'?'個数が負のため未決着':'同時に0・未決着';
+    const preview=picked?puzzle.tally(game,picked,ways):null;
+    const prompt=cpu?(faces?puzzle.wantsRetry(game)?'CPUが向きを振り直します':'CPUがワザをえらんだよ':'CPUが振ります'):!faces?(physical?directional?'向きと出た面を入力しよう':'出た面を3つ入力しよう':directional&&n<3?`${n}個と向きを振ろう`:'ダイスを振ろう'):empty?game.goal>=0?'ねらったワザはエネ不足':'使えるワザがないよ':picked?brief(preview):game.goal>=0?game.hands[p][game.goal].name+' を選ぼう':'ダイスを分けてワザをえらぼう';
+    const endLabel=typeof done==='number'?side(done)+' の勝ち！':done==='limit'?'120手で終了・未決着':done==='range'?'個数が範囲外のため未決着':done==='chain'?'連続の上限・未決着':'同時に0・未決着';
     const tray=game.ids.map((id,j)=>{
       const used=parts.findIndex(x=>x&(1<<j));
       return `<div class="stone ${used>=0?'spent':''}"><span>${rolled[j]?pip(rolled[j]):cube(tones[p],id+1)}</span>
@@ -1825,16 +2374,18 @@ function diceMusic(name) {
         <button class="primary" data-act="playagain">同じ構成でもう一度 ${symbols.arrow}</button></div>`:
         `<section class="panel current side${p}">
         <div class="summary-title"><h2><span class="counter">${game.number}手目</span> ${side(p)} の番</h2>
-        <span class="rulepin">1個のダイスは1回まで</span></div>
+        <span class="rulepin">1つの出目は1回まで</span></div>
         ${directionPanel(cpu,physical)}
-        <div class="spread">${tray||'<small>この番は向きだけです</small>'}</div>
+        ${game.pending?targetsView():`<div class="spread${n>3?' many':''}">${tray||'<small>この番は向きだけです</small>'}</div>
         ${physical&&!faces?game.ids.map((id,j)=>`<div class="manualrow"><b>${id+1}</b>${[...new Set(game.dice[p][id])].map(f=>`<button data-act="playface" data-key="${j}.${f}" aria-pressed="${manual[j]===f}">${pip(f)}</button>`).join('')}</div>`).join(''):''}
         <div class="bookrows">${game.hands[p].map((m,i)=>puzzleButton(m,i,ways,parts)).join('')}</div>
+        ${!cpu&&(preview?.other?.lock||preview?.other?.choose)?lockView(preview.other.choose):''}
+        ${!cpu&&preview?.change?chipView():''}
         <div class="commit"><b role="status">${prompt}</b>
           <div>${cpu?`<span class="robot">${symbols.robot} CPUの番</span>`:!faces?
-            `<button class="primary" data-act="playroll"${off(physical&&(manual.filter(Boolean).length!==n||directional&&manualPose==null))}>${symbols.dice}${physical?'出目を決める':'ダイスを振る'}</button>`:
+            `<button class="primary" data-act="playroll"${off(physical&&(manual.filter(Boolean).length!==n||directional&&game.effects[p].force==null&&manualPose==null))}>${symbols.dice}${physical?'出目を決める':'ダイスを振る'}</button>`:
             `${empty?'':`<button class="text" data-act="playauto">${symbols.star}おまかせ</button>`}
-            <button class="primary" data-act="playcommit"${off(!picked&&!empty)}>${empty?'交代する':'決定'}${symbols.arrow}</button>`}</div></div>
+            <button class="primary" data-act="playcommit"${off(!picked&&!empty)}>${empty?'交代する':'決定'}${symbols.arrow}</button>`}</div></div>`}
         </section>`}
       <details id="history"${historyOpen?' open':''}><summary>出目とワザ　${rounds.length}手</summary>
       ${rounds.slice().reverse().map(r=>`<p class="event">${r.number}手目　${r.faces.map(pip).join(' ')}　${lineText(r)}　HP ${r.nextHp.join(' / ')}</p>`).join('')||'<p>ダイスを振って、最初のワザをえらぼう。</p>'}</details>
@@ -1852,10 +2403,31 @@ function diceMusic(name) {
         '<button class="primary" data-act="close">もどる</button>');return;
     }
     if(game.done!==null){if(act==='playagain') startPuzzle();return}
+    if(game.pending) {
+      if(act==='playtarget') {
+        const j=Number(v);
+        if(targets.includes(j))targets=targets.filter(n=>n!==j);
+        else targets=[...targets,j].slice(-game.pending);
+        playView();
+      } else if(act==='playredirect'&&targets.length===game.pending) {
+        game=puzzle.redirect(game,targets);targets=[];sound.start('roll');
+        if(computer())cpuChoice();else playView();
+      }
+      return;
+    }
     if(computer())return;
+    if(['playretry','playpick','playauto'].includes(act))chipEdit=null;
+    if(act==='playchip') {
+      const id=Number(v);
+      chipEdit=id<0?null:{id,row:game.dice[game.turn][id].slice()};
+    }
+    if(act==='playretry'&&game.retry) {
+      picked=0;order=[];game=puzzle.retryPose(game);sound.start('roll');
+    }
     if(act==='playdice'&&!game.faces) {
       const n=Number(v);
-      game=puzzle.chooseDice(game,game.ids.length===2?[0,1,2].filter(i=>i!==n):[n]);
+      const partial=game.ids.length%3,first=game.ids.slice(0,-partial);
+      game=puzzle.chooseDice(game,first.concat(partial===2?[0,1,2].filter(i=>i!==n):[n]));
       manual=[];manualPose=null;
     }
     if(act==='playpose'&&byHand&&!game.faces)manualPose=Number(v);
@@ -1863,12 +2435,17 @@ function diceMusic(name) {
       const [j,f]=v.split('.');manual[j]=f;
     }
     if(act==='playroll'&&!game.faces){
-      game=puzzle.roll(game,byHand?manual:null,Math.random,manualPose);sound.start('roll');
+      game=puzzle.roll(game,byHand?manual:null,Math.random,manualPose,mode==='pair');sound.start('roll');
     } else if(act==='playauto'&&game.faces) {
       picked=puzzle.autoPick(game);
+      order=[0,1,2,3].filter(i=>picked&(1<<i));
     } else if(act==='playpick'&&game.faces) {
       const mask=picked^(1<<Number(v));
-      if(puzzle.allocations(game).has(mask)) picked=mask;
+      if(puzzle.allocations(game).has(mask)) {
+        picked=mask;
+        order=order.filter(j=>j!==Number(v));
+        if(picked&(1<<Number(v)))order.push(Number(v));
+      }
     } else if(act==='playcommit'&&game.faces) {
       submitPuzzle();return;
     }
@@ -1890,22 +2467,27 @@ function diceMusic(name) {
     showSheet('資料・計算のしかた',`<div class="reader">
       <p>2026年12月31日確認。画面対戦は独自の出目パズル、実物ノートは構成計算と記録用です。各リンクは外部サイトを開きます。</p>
       <h3>対象</h3><p>スタート11種、たんけん12種、進化セット3系統。段階を含めた名前は29種。通常のワザ240件（配布11件を含む）と進化用6件です。再録は重複して数えません。</p>
-      <p>向きつき対戦はスタート・たんけん23種で${math.size}件。簡易対戦は同じ23種で基本値などを使える200件。2つの範囲は重なります。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
+      <p>向きつき対戦はスタート11種88件（配布込み）と、たんけん12種119件の計${puzzle.size}件。進化セットの通常33件と進化用6件は実物ノート専用です。簡易対戦は同じ23種で基本値などを使える200件。2つの範囲は重なります。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
       <h3>確率とおすすめ</h3><p>エネコロの各面は独立・等確率。2個は36通り、3個は216通りです。同じ絵柄の面も別々に数え、指定色を確保した残りを無色に充てます。「進」は別のサイコロで4/6とします。表示する確率には向きの条件を含みません。</p>
       <p>画面対戦は3個で出せるワザが多い構成を優先。向きつき対戦と実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
       <p>実物ノートの提案では前の番の失敗も使用済みと仮定。相手の弱点と残りHPなどを加味します。条件付きの失敗、反射、連続、向き、強制変更などの判定は扱いません。効果や出目を記録してもHPは手動です。チップやダイスが途中で変わる場合、事前の確率はそのままでは使えません。</p>
       <h3>向きつき対戦の仮定</h3>
-      <p><a href="https://koroken.jp/contents/simulation-method/" target="_blank" rel="noreferrer">コロ研の暫定的な計算前提</a>を参考に、立ち、逆立ち、あおむけ、うつぶせ、左向き、右向きを各1/6（左右合計1/3）とします。実測値や公式裁定ではありません。出目を見た後の複数選択、全ワザで共通の向き、使った全ワザを次の自分の番に休む点は独自です。宣言後に失敗する手順はなく、使える組がなければ交代します。</p>
-      <p>弱点と追加分を先に合計し、直前の軽減分を引きます。最低0。軽減は重ねて次の相手の番の終わりまで。回復を上限120に収めてから反動を引きます。同時に0・個数が負の場合と120手で決着しない場合は未決着。CPUは公開された出目、HPと効果から今の番の全候補を比べます。コロ研の勝率計算や先読みは使いません。</p>
+      <p><a href="https://koroken.jp/contents/simulation-method/" target="_blank" rel="noreferrer">コロ研の暫定的な計算前提</a>を参考に、立ち、逆立ち、あおむけ、うつぶせ、左向き、右向きを各1/6（左右合計1/3）とします。実測値や公式裁定ではありません。出目を見た後の複数選択、共通の最初の向き、使った全ワザを次の自分の番に休む点は独自です。</p>
+      <p>「ぎゃくじょうスイング」が自分の手札、または「いやがらせベノム」が相手の手札にある番は、振る前に1枚を選んでエネ不足を記録します。その1枚の失敗も次回休み。エレキラッシュの途中のエネ不足も数え、向きの不一致とは区別します。「そそのかす」は前の番の休みを除く1枚だけを指定します。</p>
+      <p>反射の対象は直前に相手が最後に選んだ1枚。おまかせとCPUは選んだ中で画面順の最後です。対象がなければ使えません。印刷上の基本値だけを写し、向きで倍にしてから弱点・防御を計算します。反射自体の基本値は0です。</p>
+      <p>基本値が正の攻撃に弱点＋20（エレキラッシュを除く）。向きの加算・弱点の後に軽減し、一定以下なら防ぐ効果を判定。軽減は重ねて次の相手の番まで。パズルでは各ワザと連続の各攻撃に適用します。ダメージ以外の効果は残ります。</p>
+      <p>ダイスの増減は合算し、手持ち3個を順に使い直します。出目は1投ごとに別。最初は割り当てた分で判定し、エレキラッシュの続きはその番の個数を丸ごと振ります。相手からの振り直しは最初の攻撃だけ。向きの禁止、相手の指定、自分の固定の順に優先。固定時は振り直せません。眠りの失敗は各攻撃の最初の向きで見ます。へんげぎりは1個の丸・四角だけ。交換後も両者から見え、再戦で戻ります。</p>
+      <p>同時に0、個数が0～7個の範囲外、1つの連続処理が初回込み64回を超えるとき、120手を超えるときは未決着です。CPUは現在の組を比較し、追加の抽選は見込みで評価します。勝率計算や次の手の先読みは行いません。</p>
       <h3>1手の試算</h3>
       <p>対戦とは別の計算欄です。スタート・たんけん23種のうち、照合できた通常ワザ${math.size}件で、先に1枚を選んで2個または3個での結果を計算します。向きは6通りの条件を比較し、確率は付けません。記録中は実物の出目を使います。入力した軽減以外の相手の特殊効果、次の手番の処理は含みません。</p>
       <p>配布・進化・連続や反射を含む複雑な処理、資料で数値や向きが分かれる「つじぎり」「だましうち」などは試算対象外です。実物ノートは記入式です。</p>
       <h3>資料による違い</h3>
       <p>表記や数値に差があるため、スタート09の本体は凸が鋼・水・雷、凹が闘・空・超、エアカッターは空1と無3、チャージばさみは草2、ぜったいれいどは水4、つじぎりは基本30で計算しました。個別カードの原本とは全件照合できていません。</p>
-      <p>コロ研の説明にある、ふわふわひこうの向き、ジュエルフラッシュの振り足し順、パワフルスチールの先攻初回の扱いは自動判定しません。</p>
+      <p>向きつき対戦ではコロ研の暫定解釈を採用。ふわふわひこうは捨てた横向きや複数回中の横向きも対象。ジュエルフラッシュは全投擲後に最大2個を指定。パワフルスチールは先攻初回でも追加あり。3点は同サイトが紹介するFAQの扱いと異なります。</p>
+      <p>メモリースキップは超2。だましうちの追加は逆立ち・うつぶせ。たんけん01の炎の組では、向きつきのウイングラッシュは基本10、そらをとぶは20。実物ノートと簡易対戦の資料値はそれぞれ20、30です。</p>
       <h3>照合した資料</h3><ul>
         <li><a href="https://www.bandaispirits.co.jp/press/2026/260304.php" target="_blank" rel="noreferrer">BANDAI SPIRITS 発表</a> ・ <a href="https://www.bandaispirits.co.jp/products/search/detail.php?grp_id=5325&amp;prd_id=4573102739483000" target="_blank" rel="noreferrer">商品例</a></li>
-        <li><a href="https://koroken.jp/contents/how-to-play/" target="_blank" rel="noreferrer">コロ研のルール早見</a> ・ <a href="https://koroken.jp/battle/" target="_blank" rel="noreferrer">仮定とFAQとの差</a> ・ <a href="https://gamebiz.jp/news/422117" target="_blank" rel="noreferrer">試遊記事</a></li>
+        <li><a href="https://koroken.jp/moves/" target="_blank" rel="noreferrer">コロ研のワザ</a> ・ <a href="https://koroken.jp/contents/how-to-play/" target="_blank" rel="noreferrer">コロ研のルール早見</a> ・ <a href="https://koroken.jp/battle/" target="_blank" rel="noreferrer">仮定とFAQとの差</a> ・ <a href="https://gamebiz.jp/news/422117" target="_blank" rel="noreferrer">試遊記事</a></li>
         <li><a href="https://kyoganken.sakura.ne.jp/plakoro/index.htm" target="_blank" rel="noreferrer">競技玩具研究所</a> ・ <a href="https://w.atwiki.jp/purakoro/pages/179.html" target="_blank" rel="noreferrer">新プラコロリスト</a></li>
         <li><a href="https://probanavi.com/chips" target="_blank" rel="noreferrer">プロバナビの部品</a> ・ <a href="https://probanavi.com/waza" target="_blank" rel="noreferrer">ワザ</a></li>
       </ul><p>公式の遊び方ページは確認時に404でした。カード個別の値には複数の非公式資料を使いました。お手元のカードと最新の公式裁定を優先してください。</p></div>`,
@@ -1930,6 +2512,8 @@ function diceMusic(name) {
   document.addEventListener('change',e=>{
     const el=e.target,v=el.value,i=+el.dataset.key;
     switch(el.dataset.input) {
+      case 'aim': game=puzzle.aim(game,Number(v));playView();break;
+      case 'changechip': chipEdit.row[i]=v;playView();break;
       case 'byHand': byHand=el.checked;break;
       case 'bgm': case 'effects': sound.adjust(el);break;
       case 'mathmove': desk.index=+v;desk.values=[];viewDesk();break;
@@ -1967,6 +2551,9 @@ function diceMusic(name) {
           if(game && game.done===null) confirmEnd(go);else if(entry)leave(go);else go();
         } else if(game) gameAction('playexit');else if(entry)leave(setup);
         break;
+      case 'special': exampleSheet();break;
+      case 'sampleteam': exampleTeam(i);break;
+      case 'restoreteam': plans=savedSetup;savedSetup=null;sheet.close();setup();break;
       case 'mode': mode=v;setup();break;
       case 'first': first=v;setup();break;
       case 'mobile': mobile=i;setup();break;
