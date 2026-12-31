@@ -311,7 +311,7 @@ test('23種の総当たり。両先攻でCPU同士を動かし、すべて勝敗
 
 test('1手の試算は商品とワザで区別し、向き別に計算。記録や手番には無関係',()=>{
   const {receipt,supports,postures,size}=api.worksheet;
-  assert.equal(size,121);
+  assert.equal(size,123);
   const card=(id,name)=>shelves({...setting(id),...(kits[id].a?{box:'AB'}:{})})[0].find(m=>m.name===name);
   const example=(id,name,faces,stats={})=>{
     const m=card(id,name);
@@ -361,6 +361,144 @@ test('1手の試算は商品とワザで区別し、向き別に計算。記録�
       });
     });
   }
-  assert.equal(n,121);assert.equal(checks,n*(216+3*36)*6);
+  assert.equal(n,123);assert.equal(checks,n*(216+3*36)*6);
   console.log('1手の試算・出目と向きの検査',checks);
+});
+
+const oriented=all.filter(k=>!k.steps).map(k=>recommend(api.directionSetting(k.id),null,'direction'));
+const byId=id=>oriented.find(p=>p.cfg.id===id);
+test('向きつきの初期構成は全23種で4枚発動可能。2個の3組と通常3個を6方向で検算',()=>{
+  const permitted=(hand,faces)=>{
+    const answers=new Set();
+    for(let i=0;i<5**faces.length;i++) {
+      const pile=[[],[],[],[],[]];
+      faces.forEach((face,d)=>pile[Math.floor(i/5**d)%5].push(face));
+      let mask=0;
+      if(pile.slice(1).every((bin,j)=>{
+        if(!bin.length)return true;
+        mask|=1<<j;
+        return pay(hand[j].cost,bin);
+      }))answers.add(mask);
+    }
+    return answers;
+  };
+  let seen=0;
+  for(const a of oriented){
+    const first=puzzle.start([a,byId('S03')],0,true);
+    assert.ok(first.hands[0].every(m=>api.worksheet.supports(m)&&count(m.cost,a.dice)>0));
+    assert.equal(first.ids.length,2);
+    for(const ids of [[0,1],[0,2],[1,2],[0,1,2]]) {
+      const s=ids.length===2?puzzle.chooseDice(first,ids):{...first,number:3,ids};
+      eachFace(ids.map(i=>a.dice[i]),faces=>{
+        const legal=permitted(s.hands[0],faces);
+        for(let i=0;i<6;i++) {
+          const r=puzzle.roll(s,faces,null,i);
+          assert.equal(r.pose,i);
+          const alloc=puzzle.allocations(r), mask=puzzle.autoPick(r);
+          assert.deepEqual(new Set(alloc.keys()),legal);
+          assert.ok(legal.has(mask)&&(mask!==0||legal.size===1));
+          let used=0;
+          alloc.get(mask).parts.forEach((bits,j)=>{
+            assert.equal(used&bits,0);
+            if(bits)assert.ok(pay(s.hands[0][j].cost,faces.filter((f,k)=>bits&(1<<k))));
+            used|=bits;
+          });
+          const next=puzzle.settle(r,mask).state;
+          assert.equal(next.rest[0],mask);assert.equal(next.turn,1);
+          seen++;
+        }
+      });
+    }
+  }
+  assert.equal(seen,44712);console.log('向きつきの全出目・割り当て検算',seen);
+});
+test('先攻、方向、弱点、複数選択、使用制限、軽減と個数変更の消費、0個と負の個数',()=>{
+  const a=byId('S04'),b=byId('S03');
+  let s=puzzle.start([a,b],0,true);
+  assert.throws(()=>puzzle.chooseDice(s,[0,0]));
+  assert.throws(()=>puzzle.chooseDice(s,[1]));
+  assert.throws(()=>puzzle.roll(s,['雷','雷','雷'],null,0));
+  const bit=(s,name)=>1<<s.hands[s.turn].findIndex(m=>m.name===name);
+  const find=(s,mask,pose,ids=s.ids)=>{
+    const u=puzzle.chooseDice(s,ids);
+    let r;
+    eachFace(ids.map(i=>u.dice[u.turn][i]),f=>{
+      const cand=puzzle.roll(u,f,null,pose);
+      if(puzzle.allocations(cand).has(mask))r=cand;
+    });
+    assert.ok(r);return r;
+  };
+  const first=bit(s,'かじる')|bit(s,'アイアンテール');
+  const move=find(s,first,0,[0,1]);
+  assert.throws(()=>puzzle.chooseDice(move,[1,2]));
+  const x=puzzle.settle(move,first);
+  assert.equal(x.line.damage,80);
+  assert.equal(x.line.facing,30);assert.equal(x.line.bonus,20);
+  assert.equal(x.state.guards[0],10);
+  assert.equal(x.state.ids.length,3);
+  const defend=bit(x.state,'みずでっぽう');
+  s=puzzle.settle(find(x.state,defend,0),defend).state;
+  assert.equal(s.hp[0],100);assert.equal(s.guards[0],0);
+  const prior=puzzle.roll(s,s.ids.map(i=>a.dice[i][0]),null,0);
+  assert.ok([...puzzle.allocations(prior).keys()].every(k=>!(k&first)));
+  assert.throws(()=>puzzle.settle(prior,first));
+  const again=puzzle.start([a,b],0,true);
+  const charge=bit(again,'10まんボルト');
+  const fewer=puzzle.settle(find(again,charge,1,[1,2]),charge).state;
+  assert.equal(fewer.delta[0],-2);
+  const nextState=puzzle.settle(find(fewer,defend,0),defend).state;
+  assert.equal(nextState.ids.length,1);
+  const attempt=puzzle.roll(nextState,null,rng(1));
+  assert.equal(puzzle.settle(attempt,puzzle.autoPick(attempt)).state.delta[0],0);
+  const gas=byId('T01f'), opening=puzzle.start([gas,a],0,true);
+  const fog=bit(opening,'どくガス');
+  const mask=find(opening,fog,4);
+  const blank=puzzle.settle({...mask,delta:[0,-2]},fog).state;
+  assert.equal(blank.ids.length,0);
+  const empty=puzzle.roll(blank,[],null,1);
+  assert.equal(puzzle.allocations(empty).size,1);
+  assert.equal(puzzle.settle(empty,0).state.delta[1],0);
+  assert.equal(puzzle.settle({...mask,delta:[0,-3]},fog).state.done,'range');
+  const fail=puzzle.roll({...again,rest:[15,0]},null,rng(10));
+  assert.equal(puzzle.settle(fail,0).state.rest[0],0);
+  assert.equal(puzzle.settle({...fail,number:120},0).state.done,'limit');
+});
+test('向きつきCPUの23種総当たり。使ったカードは休み、交代・終了が有限回で完了',()=>{
+  let count=0,longest=0,tie=0,caps=0,range=0;
+  const random=rng(267531);
+  for(const a of oriented)for(const b of oriented)for(const i of [0,1]){
+    let s=puzzle.start([a,b],i,true);
+    while(s.done===null&&s.number<=120){
+      const p=s.turn;
+      assert.equal(s.ids.length,(s.number===1?2:3)+s.delta[p]);
+      const roll=puzzle.roll(s,null,random),mask=puzzle.autoPick(roll);
+      assert.equal(mask&s.rest[p],0);
+      const {state,line}=puzzle.settle(roll,mask);
+      assert.equal(state.turn,1-p);
+      assert.equal(state.guards[1-p],0);assert.equal(state.guards[p],line.guard);
+      assert.equal(state.delta[p],line.ownDice);
+      assert.ok(state.hp.every(x=>x>=0&&x<=120));
+      s=state;
+    }
+    assert.notEqual(s.done,null);
+    if(s.done==='limit')caps++;
+    else if(s.done==='range')range++;
+    else if(s.done==='unknown')tie++;
+    else assert.equal(s.hp[1-s.done],0);
+    count++;longest=Math.max(longest,s.number-1);
+  }
+  assert.equal(count,1058);console.log('向きつき',count,'最長',longest,'同時0',tie,'上限',caps,'個数不足',range);
+});
+test('Web Audioの原音、曲の継ぎ目と音量、勝敗音を確認',()=>{
+  const make=Function(html.split('<script id="music">')[1].split('</script>')[0]+';return diceMusic')();
+  const sounds=['loop','win','loss','even','roll','hit','rest'].map(name=>{
+    const {rate,samples}=make(name);
+    assert.equal(rate,22050);
+    assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<.95));
+    assert.ok(samples.some(v=>Math.abs(v)>.05));
+    assert.ok(samples[0]===0&&samples.at(-1)===0);
+    return samples;
+  });
+  assert.ok(sounds[0].length/22050>16);
+  assert.notDeepEqual(sounds[1],sounds[2]);
 });

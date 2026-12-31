@@ -381,6 +381,58 @@ summary{cursor:pointer;padding:12px 0;font-weight:700}
  body:has(.play) #top{display:flex;border:0;position:absolute;right:calc(50% - 47px);top:2px;width:auto;z-index:2;padding:0}
  body:has(.play) #top .brand, body:has(.play) #top .pages, .play .toolbar>b{display:none}
 }
+.direction,.choosepack,.choosepose,.compass,.volumecontrol,.speaker{display:flex;align-items:center;gap:7px}
+.direction{font-weight:bold;font-size:14px;justify-content:space-between;flex-wrap:wrap;margin:10px 0 0}
+.compass b{border:2px solid var(--ink);border-radius:9px;width:31px;height:31px;text-align:center;line-height:26px;background:#ffe28b;color:var(--ink);font-size:20px}
+.compass strong{color:var(--deep);font-size:17px}
+.choosepack button,.choosepose button{flex:1;font-size:13px;padding:6px 8px}
+.choosepose{margin-top:8px;display:grid;grid-template-columns:repeat(6,1fr)}
+.choosepack [aria-pressed=true],.choosepose [aria-pressed=true]{background:var(--ink);color:white}
+.selectlabel.locked{background:#fae8d9;color:#8d3915;padding:3px;border-radius:6px}
+.speaker{border:1.5px solid var(--ink);padding:7px 10px;gap:5px;background:white;color:var(--ink);font-size:13px}
+.speaker[aria-pressed=true]{background:var(--gold)}
+.speaker svg{width:19px;height:19px}
+.volumecontrol{justify-content:space-between;gap:15px;margin:24px 0;font-weight:700}
+.volumecontrol input{flex:1;min-width:60px;accent-color:#147363;min-height:44px;padding:0}
+.volumecontrol output{min-width:45px;text-align:right}
+#top .help,#top .speaker{flex:none;white-space:nowrap}
+#top .pages button{white-space:nowrap}
+@media(max-width:990px){
+ #top{flex-wrap:wrap;gap:7px}
+ #top .pages{order:3;width:100%;margin:0}
+ #top .pages button{flex:auto;font-size:14px;padding:8px 6px}
+ #top .brand{margin-right:auto}
+ body:has(.play) #top .pages{display:none}
+}
+@media(max-width:730px){
+ .direction{font-size:12px;gap:5px;margin-top:6px}
+ .compass strong{font-size:14px}
+ .compass b{width:26px;height:26px;line-height:22px;font-size:16px}
+ .choosepack{width:100%;gap:4px}
+ .choosepack button{padding:5px;font-size:12px}
+ .choosepose{grid-template-columns:repeat(3,1fr);gap:4px}
+ #top .help,#top .speaker{padding:6px 8px;gap:3px;font-size:12px}
+ #top .speaker{min-width:44px}
+ .brand h1{font-size:16px}
+}
+@media(max-width:410px){
+ #top .help svg,.speaker span{display:none}
+ #top .help{padding-inline:9px}
+ #top .brand{gap:4px}
+ #top .pages button{font-size:13px}
+}
+@media(max-width:350px){.brand .logo{display:none}.brand h1{font-size:14px}}
+@media(orientation:landscape) and (max-height:540px) and (min-width:650px){
+ body:has(.play) #top{right:50%;transform:translateX(50%);flex-wrap:nowrap;gap:5px}
+ .direction{font-size:12px;margin:4px 0 0;gap:2px}
+ .direction .compass strong{font-size:13px}
+ .direction .compass b{width:21px;height:21px;font-size:15px;line-height:17px}
+ .direction .choosepack{gap:3px;width:auto}
+ .direction .choosepack button{padding:2px 5px;font-size:11px;min-height:34px}
+ .play .current{padding:7px 10px}
+ .play .tile .grow{line-height:1.25}
+ .play .tile small{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -628,7 +680,19 @@ const Notebook = (() => {
         const rated=list.map((m,i)=>{
           const p=odds(m.cost,available,cache).p;
           let v=grade(m,p);
-          if(puzzleMode && !kits[cfg.id].steps && !useful(m)) v=-1;
+          if(puzzleMode==='direction' && !kits[cfg.id].steps) {
+            const rule=columns.get(m);
+            if(!rule)v=-1;
+            else {
+              const rate=rule.mask.length/6;
+              const base=rule.direct?rule.direct.reduce((a,b)=>a+b,0)/6:m.value;
+              const loss=(rule.loss||0)*(rule.hurt?rule.hurt.length/6:1);
+              const mean=base+(rule.heal||0)+(rule.guard||0)*0.65+
+                rate*(rule.extra+(rule.gain||0)*0.5+(rule.moreGuard||0)*0.65)-loss*0.7;
+              const first=Math.max(...[0,1,2].map(skip=>odds(m.cost,available.filter((_,j)=>skip!==j),cache).p));
+              v=(0.8*p+0.2*first)*(18+Math.max(0,mean));
+            }
+          } else if(puzzleMode && !kits[cfg.id].steps && !useful(m)) v=-1;
           if(!puzzleMode && s===0 && m.cost!=='進') {
             const first=Math.max(...[0,1,2].map(skip=>odds(m.cost,available.filter((_,j)=>skip!==j),cache).p));
             v=0.8*v+0.2*grade(m,first);
@@ -704,6 +768,8 @@ const Notebook = (() => {
 
   // 実物の計算用。印刷物から本文や図柄を使わず、同名でも商品ごとに係数を分ける。
   // 手番を進めず、出目・向き・残りHPの入力値から1回分の算術だけを返す。
+  // 同じカードが両方のパックに1枚ずつ入る。Bだけでも同じ係数を参照する。
+  kits.T01f.b[0]=kits.T01f.a[0];
   const postures=['立ち','逆立ち','あおむけ','うつぶせ','左向き','右向き'];
   const poses=['立','逆','仰','伏','左','右'];
   const columns=new Map();
@@ -754,7 +820,7 @@ const Notebook = (() => {
     ['オーラづき',near,0,{limit:80,moreGuard:20}],['はどうだん',flat,50,{limit:40}],['メタルクロー','立',40]
   ]);
   amounts('S10',[
-    ['つつく',up,20],['はねやすめ',sidePose,0,{heal:20,gain:20}],['つばめがえし',up,20]
+    ['つつく',up,20],['ゴッドバード',up,50,{decrease:far}],['はねやすめ',sidePose,0,{heal:20,gain:20}],['つばめがえし',up,20]
   ]);
   amounts('S11',[
     ['ツメできりさく',sidePose,20],['たたきつぶす',flat,30],['ドラゴンブラスト',flat,40],
@@ -781,7 +847,7 @@ const Notebook = (() => {
     ['ワイルドタックル',up,20,{hurt:'逆伏左右',loss:20}]
   ]);
   amounts('T01f',[
-    ['ベトベトなげ',sidePose,20],['ベノムパンチ',up,30],['ヘドロタックル',sidePose,40,{hurt:down,loss:20}]
+    ['どくガス',sidePose,0,{otherDice:-1}],['ベトベトなげ',sidePose,20],['ベノムパンチ',up,30],['ヘドロタックル',sidePose,40,{hurt:down,loss:20}]
   ]);
   amounts('T02a',[
     ['たきのぼり',flat,20],['かげうち',up,30],['みずでっぽう',up,20],
@@ -822,10 +888,15 @@ const Notebook = (() => {
     const loss=(!rule.hurt||rule.hurt.includes(mark))?(rule.loss||0):0;
     const heal=Math.min(120-hp,(rule.heal||0)+(apply?rule.gain||0:0));
     const shield=(rule.guard||0)+(apply?rule.moreGuard||0:0);
-    return {ok:true,base,bonus,plus,damage,loss,heal,shield,ownDice:apply?0:rule.missDice||0,
+    return {ok:true,base,bonus,plus,damage,loss,heal,shield,ownDice:rule.decrease?.includes(mark)?-2:apply?0:rule.missDice||0,
       otherDice:apply?rule.otherDice||0:0,self:Math.max(0,hp+heal-loss),other:Math.max(0,target-damage)};
   }
   const worksheet={postures,receipt,supports:m=>columns.has(m),size:columns.size};
+  function directionSetting(id) {
+    const cfg=setting(id);
+    if(kits[id].a) cfg.box='AB';
+    return cfg;
+  }
   const maximum=stage=>120+30*stage;
   function fresh(first) {
     return {turn:first,number:1,hp:[120,120],stage:[0,0],previous:['','']};
@@ -893,8 +964,9 @@ const Notebook = (() => {
     return {turn:form.next,number:before.number+1,stage:form.stage.slice(),hp:form.hp.slice(),previous};
   }
 
-  // 独自の出目パズル。手元の組み合わせから数値だけを渡す。キャラクターや向きは使わない。
-  // ダイス1個を一つの束として扱い、複数の行でダイスを共有しない割り当てを探す。
+
+  // 出目パズルは振った後で同じダイスを共有しないように配る。「向きあり」では
+  // 1個の方向ダイスを全ての組で参照する。向きはアプリの抽選条件で、実物の測定値ではない。
   function tiles(plan) {
     return rowsFor(plan,0).map(m=>({
       name:m.name,cost:m.cost,value:m.value,type:m.type,
@@ -903,55 +975,105 @@ const Notebook = (() => {
     }));
   }
   function useful(m) {return !!(m.value||shield[m.name]||recover[m.name])}
-  function checkPuzzle(plan) {
+  const canHurt=m=>m.value>0||columns.has(m)&&columns.get(m).direct;
+  function checkPuzzle(plan,directional=false) {
     if(!valid(plan)) return '組み合わせを見直してね。';
     if(plan.dice.length!==3) return '進化セットは実物用です。スタートかたんけんをえらんでね。';
-    if(!tiles(plan).some(m=>m.value>0 && m.loss<120 && odds(m.cost,plan.dice).hit>0)) return 'このダイスでは攻撃が届きません。ワザかダイスを変えてね。';
+    if(directional) {
+      const playable=rowsFor(plan,0).filter(m=>columns.has(m)&&odds(m.cost,plan.dice).hit>0);
+      if(!playable.some(canHurt))return '向きつきで攻撃できるワザがありません。組みかえでワザか手持ちを変えてね。';
+    } else if(!tiles(plan).some(m=>m.value>0 && m.loss<120 && odds(m.cost,plan.dice).hit>0)) return 'このダイスでは攻撃が届きません。ワザかダイスを変えてね。';
     return '';
   }
-  function puzzleStart(plans,first) {
+  // 各人の手持ちから個数分だけ選ぶ。出目を見る前に、今使えるワザの成立確率で比べる。
+  function selectDice(state) {
+    if(state.done!==null)return [];
+    const p=state.turn, n=state.directional?(state.number===1?2:3)+state.delta[p]:3;
+    if(n<0||n>3)throw Error('手持ちの範囲外です');
+    if(n===3)return [0,1,2];
+    let best=-1, selected=[];
+    for(const ids of choices(3,n)) {
+      let score=0;
+      for(const [j,m] of state.hands[p].entries()) {
+        if(!columns.has(m)||state.rest[p]&(1<<j))continue;
+        const prob=odds(m.cost,ids.map(id=>state.dice[p][id])).p;
+        score+=prob*(10+m.value+(m.type===state.weak[1-p]&&canHurt(m)?20:0));
+      }
+      if(score>best){selected=ids;best=score}
+    }
+    return selected;
+  }
+  function puzzleStart(plans,first,directional=false) {
     if(plans.length!==2 || ![0,1].includes(first)) throw Error('2人分の設定と先攻を確認してください');
-    const error=plans.map(checkPuzzle).find(Boolean);
+    const error=plans.map(plan=>checkPuzzle(plan,directional)).find(Boolean);
     if(error) throw Error(error);
-    return {turn:first,number:1,hp:[120,120],guards:[0,0],done:null,faces:null,
-      hands:plans.map(tiles),dice:plans.map(x=>x.dice),weak:plans.map(x=>kits[x.cfg.id].weak)};
+    const state={turn:first,number:1,hp:[120,120],guards:[0,0],done:null,faces:null,
+      directional,rest:[0,0],delta:[0,0],pose:null,
+      hands:plans.map(plan=>directional?rowsFor(plan,0):tiles(plan)),dice:plans.map(x=>x.dice),weak:plans.map(x=>kits[x.cfg.id].weak)};
+    state.ids=selectDice(state);
+    return state;
   }
-  function puzzleRoll(state,manual,random=Math.random) {
+  function chooseDice(state,ids) {
+    if(state.done!==null||state.faces||ids.length!==state.ids.length||new Set(ids).size!==ids.length||
+      ids.some(i=>![0,1,2].includes(i))) throw Error('ダイスの番号を確認してね');
+    return {...state,ids:ids.slice().sort((a,b)=>a-b)};
+  }
+  function puzzleRoll(state,manual,random=Math.random,direction=null) {
     if(state.done!==null||state.faces) throw Error('振るのは1回だけです');
-    const dice=state.dice[state.turn];
+    const dice=state.ids.map(i=>state.dice[state.turn][i]);
     const faces=manual||dice.map(d=>d[Math.floor(random()*6)]);
-    if(faces.length!==3 || !dice.every((d,j)=>d.includes(faces[j]))) throw Error('出目が合いません');
-    return {...state,faces:faces.slice()};
+    if(faces.length!==dice.length || !dice.every((d,j)=>d.includes(faces[j]))) throw Error('出目が合いません');
+    const pose=state.directional?(manual?direction:Math.floor(random()*6)):null;
+    if(state.directional&&(!Number.isInteger(pose)||!postures[pose]))throw Error('向きを確認してね');
+    return {...state,faces:faces.slice(),pose};
   }
+  const group=(arr,mask)=>arr.filter((_,j)=>mask&(1<<j));
   function allocations(state) {
     const result=new Map();
     if(!state.faces||state.done!==null) return result;
-    const moves=state.hands[state.turn];
-    const fits=moves.map(m=>{
+    const p=state.turn,moves=state.hands[p],advanced=state.directional;
+    const fits=moves.map((m,i)=>{
       const sets=[];
-      if(!useful(m)) return sets;
-      for(let mask=1;mask<8;mask++){
-        if(sets.some(x=>(x&mask)===x)) continue;
-        if(enough(m.cost,state.faces.filter((_,j)=>mask&(1<<j)))) sets.push(mask);
+      if(advanced?(!columns.has(m)||state.rest[p]&(1<<i)):!useful(m))return sets;
+      const per=advanced&&columns.get(m).per;
+      for(let mask=1;mask<(1<<state.faces.length);mask++){
+        if(!per&&sets.some(x=>(x&mask)===x)) continue;
+        if(enough(m.cost,group(state.faces,mask))) sets.push(mask);
       }
       return sets;
     });
-    function assign(index,mask,taken,parts) {
+    function assign(index,mask,taken,parts,extra) {
       if(index===4) {
-        const used=parts.reduce((sum,b)=>sum+b.toString(2).replaceAll('0','').length,0);
-        if(!result.has(mask)||result.get(mask).used>used) result.set(mask,{mask,used,parts});
+        const used=group(state.faces,taken).length;
+        const old=result.get(mask);
+        if(!old||extra>old.extra||(extra===old.extra&&old.used>used))result.set(mask,{mask,used,parts,extra});
         return;
       }
-      assign(index+1,mask,taken,[...parts,0]);
-      for(const group of fits[index]) if(!(group&taken)) assign(index+1,mask|(1<<index),taken|group,[...parts,group]);
+      assign(index+1,mask,taken,[...parts,0],extra);
+      for(const pack of fits[index]) if(!(pack&taken)) {
+        const rule=advanced&&columns.get(moves[index]);
+        const mult=rule?.per&&rule.mask.includes(poses[state.pose])?rule.extra*copies(group(state.faces,pack).join(''),rule.per):0;
+        assign(index+1,mask|(1<<index),taken|pack,[...parts,pack],extra+mult);
+      }
     }
-    assign(0,0,0,[]);
+    assign(0,0,0,[],0);
     return result;
   }
-  function tally(state,mask) {
-    const p=state.turn,q=1-p,hp=state.hp,selected=state.hands[p].filter((_,i)=>mask&(1<<i));
-    let raw=0,bonus=0,loss=0,heal=0,guard=0;
-    for(const m of selected) {
+  function tally(state,mask,ways=allocations(state)) {
+    if(!ways.has(mask))throw Error('この出目では組み合わせられません');
+    const p=state.turn,q=1-p,hp=state.hp,selected=group(state.hands[p],mask);
+    let raw=0,bonus=0,loss=0,heal=0,guard=0,facing=0,ownDice=0,otherDice=0;
+    if(state.directional) {
+      const dice=state.ids.map(i=>state.dice[p][i]);
+      ways.get(mask).parts.forEach((pack,i)=>{
+        if(!pack)return;
+        const r=receipt(state.hands[p][i],group(dice,pack),group(state.faces,pack),state.pose,
+          {hp:hp[p],target:hp[q],weak:state.weak[q]});
+        if(!r?.ok)throw Error('使えない組み合わせです');
+        raw+=r.base+r.bonus;facing+=r.bonus;bonus+=r.plus;heal+=r.heal;
+        loss+=r.loss;guard+=r.shield;ownDice+=r.ownDice;otherDice+=r.otherDice;
+      });
+    } else for(const m of selected) {
       raw+=m.value;
       if(m.value && !m.noBoost && m.type===state.weak[q]) bonus+=20;
       loss+=m.loss;heal+=m.heal;guard+=m.guard;
@@ -961,7 +1083,7 @@ const Notebook = (() => {
     const nextHp=hp.slice();
     nextHp[p]=Math.max(0,Math.min(120,hp[p]+heal)-loss);
     nextHp[q]=Math.max(0,hp[q]-damage);
-    return {selected,raw,bonus,loss,guard,heal:Math.min(120-hp[p],heal),blocked,damage,nextHp};
+    return {selected,raw,bonus,loss,guard,heal:Math.min(120-hp[p],heal),blocked,damage,nextHp,facing,ownDice,otherDice};
   }
   function autoPick(state,ways=allocations(state)) {
     let best=-1e6,chosen=0;
@@ -969,9 +1091,10 @@ const Notebook = (() => {
     const p=state.turn,q=1-p;
     for(const mask of ways.keys()){
       if(!mask) continue;
-      const x=tally(state,mask);
+      const x=tally(state,mask,ways);
       const value= (x.nextHp[q]===0?2000:0)-(x.nextHp[p]===0?3000:0)+
-        Math.min(x.damage,state.hp[q])+x.heal-x.loss+x.guard*(state.hp[p]<=30?1.1:0.55);
+        Math.min(x.damage,state.hp[q])+x.heal-x.loss+x.guard*(state.hp[p]<=30?1.1:0.55)+
+        (state.directional?(x.ownDice-x.otherDice)*8-2*x.selected.length:0);
       if(value>best){best=value;chosen=mask}
     }
     return chosen;
@@ -979,25 +1102,108 @@ const Notebook = (() => {
   function settle(state,mask) {
     const ways=allocations(state);
     if(!ways.has(mask)||(!mask&&ways.size>1)) throw Error('ダイスを分けて使える組をえらんでね');
-    const p=state.turn,x=tally(state,mask);
+    const p=state.turn,q=1-p,x=tally(state,mask,ways);
     const guards=[0,0];guards[p]=x.guard;
-    const done=winner(x.nextHp)??(state.number>=120?'limit':null);
-    return {state:{...state,hp:x.nextHp,turn:1-p,number:state.number+1,guards,done,faces:null},
-      line:{...x,turn:p,number:state.number,faces:state.faces,parts:ways.get(mask).parts}};
+    const rest=state.rest.slice(),delta=state.delta.slice();
+    if(state.directional) {
+      rest[p]=mask;
+      delta[p]=x.ownDice;
+      delta[q]+=x.otherDice;
+    }
+    const done=winner(x.nextHp)??(state.number>=120?'limit':delta[q]<-3?'range':null);
+    const next={...state,hp:x.nextHp,turn:q,number:state.number+1,guards,done,rest,delta,faces:null,pose:null};
+    next.ids=selectDice(next);
+    return {state:next,line:{...x,turn:p,number:state.number,faces:state.faces,ids:state.ids,pose:state.pose,parts:ways.get(mask).parts}};
   }
-  const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles};
+  const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles,chooseDice,selectDice};
 
-  return {kits,puzzle,worksheet,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
+  return {kits,puzzle,worksheet,directionSetting,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
     maximum,fresh,rowsFor,tips,advice,record,reminder,winner};
 })();
+</script>
+<script id="music">
+
+'use strict';
+// このページ用に作った短い曲と効果音。外部音源・サンプル・再生用のタイマーは不要。
+function diceMusic(name) {
+  const rate=22050, beat=60/116, step=beat/4;
+  const samples=new Float32Array(Math.ceil((name==='loop'?step*128:name==='win'||name==='loss'||name==='even'?1.42:0.48)*rate));
+  let seed=623;
+  const hz=n=>440*2**((n-69)/12);
+  function wave(kind,at,f,duration,amp,slide=1) {
+    const start=Math.round(at*rate),len=Math.floor(duration*rate);
+    let phase=0,last=0;
+    for(let j=0;j<len&&start+j<samples.length;j++) {
+      const t=j/len, a=Math.min(1,j/64,(len-j)/145)*(1-t)**(kind==='noise'?3:0.57);
+      phase=(phase+f*(1+(slide-1)*t)/rate)%1;
+      let v;
+      if(kind==='noise'){
+        seed=(1664525*seed+1013904223)>>>0;
+        const n=seed/2147483648-1;
+        v=(n-last)*0.55;last=n;
+      } else if(kind==='round') v=Math.sin(phase*2*Math.PI);
+      else if(kind==='tri')v=4*Math.abs(phase-0.5)-1;
+      else v=(phase<0.32?0.68:-0.32)*0.63+(4*Math.abs(phase-0.5)-1)*0.52;
+      samples[start+j]+=amp*a*v;
+    }
+  }
+  if(name==='loop') {
+    // 8小節。短い問いかけに低めの音域で応える。切れ目の前は余白を置く。
+    const lines=[
+      [[0,74,2],[3,78,2],[6,81,1],[8,76,3],[13,71,2]],
+      [[1,73,2],[4,78,3],[9,76,1],[11,73,2],[14,69,1]],
+      [[0,71,2],[3,74,1],[5,78,2],[9,81,2],[12,83,3]],
+      [[2,79,2],[6,74,3],[10,76,2],[13,73,2]],
+      [[0,74,2],[3,78,2],[6,83,1],[8,81,3],[12,78,1],[14,76,1]],
+      [[1,73,2],[4,76,2],[7,81,2],[10,78,1],[12,73,2]],
+      [[0,71,2],[4,74,2],[7,79,2],[11,76,3]],
+      [[1,73,1],[3,76,2],[7,71,1],[9,69,2],[12,73,2]]
+    ];
+    const chords=[[50,57,62,66],[49,57,61,64],[47,54,59,62],[43,50,59,62],
+      [50,57,62,66],[45,52,57,61],[43,50,55,59],[45,52,59,61]];
+    for(let bar=0;bar<8;bar++){
+      const when=i=>(bar*16+i)*step, c=chords[bar];
+      for(const [i,n,l] of lines[bar]){
+        wave('chip',when(i),hz(n),l*step*0.9,0.19);
+        wave('tri',when(i)+0.016,hz(n-12),l*step*0.78,0.05);
+      }
+      for(const [i,k] of [[0,0],[5,1],[8,0],[12,2]])wave('tri',when(i),hz(c[k]),step*(k?1.65:3.1),0.22);
+      for(const [i,k] of [[2,2],[6,3],[10,1],[14,3]])wave('chip',when(i),hz(c[k]+12),step*1.08,0.068);
+      for(const i of [0,8])wave('round',when(i),126,0.1,0.16,0.25);
+      for(const i of [4,12])wave('noise',when(i),1,0.113,0.105);
+      for(const i of [2,6,10,14])wave('noise',when(i),1,0.048,0.055);
+    }
+  } else if(name==='roll') {
+    [0,.053,.118,.198,.299].forEach((at,i)=>{
+      wave('noise',at,1,.058,.29);
+      wave('tri',at,[670,540,820,490,930][i],.049,.27,.72);
+    });
+  } else if(name==='hit') {
+    wave('noise',0,1,.18,.34);
+    wave('chip',0,230,.155,.28,.23);
+    wave('round',.025,125,.18,.3,.35);
+  } else if(name==='rest') {
+    wave('tri',0,346,.10,.2);wave('tri',.085,438,.1,.18);
+  } else {
+    const notes=name==='win'?[74,78,85,81,86,90]:name==='loss'?[69,66,62,64,59,57]:[69,74,71,69,73,74];
+    notes.forEach((n,i)=>{
+      const t=[0,.117,.248,.435,.599,.795][i],len=i===5?.52:.147;
+      wave('chip',t,hz(n),len,.25);
+      wave('tri',t,hz(n-12),len*1.04,.19);
+    });
+  }
+  return {samples,rate};
+}
 </script>
 <script>
 'use strict';
 (() => {
 
   const {kits,slots,setting,shelves,stock,spare,valid,odds,rowsFor,maximum,tips,advice,winner,puzzle}=Notebook;
-  let digital=true,byHand=false,game=null;
-  const recommend=(cfg,keep)=>Notebook.recommend(cfg,keep,digital);
+  let digital=true,directional=true,byHand=false,game=null;
+  const recommend=(cfg,keep)=>Notebook.recommend(cfg,keep,directional?'direction':digital);
+  const otherPlans={};
+  const available=m=>directional?Notebook.worksheet.supports(m):puzzle.useful(m);
   const $=selector=>document.querySelector(selector);
   const app=$('#app'), sheet=$('#sheet'), notice=$('#notice');
   const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1066,21 +1272,121 @@ const Notebook = (() => {
     noticeTimer=setTimeout(()=>{notice.textContent=''},2800);
   }
   $('#top').innerHTML=`<div class="brand"><span class="logo">${cube('#ffcf50',3)}</span><div><h1>ダイス作戦ノート</h1><small>プラコロ用　・　非公式</small></div></div>
-    <div class="switch pages"><button data-act="page" data-key="digital" aria-pressed="true">簡易対戦</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="help" data-act="help">${symbols.help}使い方</button>`;
+    <div class="switch pages"><button data-act="page" data-key="direction" aria-pressed="true">向きつき対戦</button><button data-act="page" data-key="digital" aria-pressed="false">簡易対戦</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="speaker" data-act="sound" aria-label="音の設定"></button><button class="help" data-act="help">${symbols.help}使い方</button>`;
+
+  const sound=(()=>{
+    let ctx,bus,enabled=false,music=true,fx=true,volume=40;
+    const playing=new Set(),bank=new Map();
+    const allowed=()=>enabled&&ctx&&!document.hidden;
+    const active=()=>game&&game.done===null;
+    function stop(kind) {
+      for(const src of playing)if(!kind||src.kind===kind){
+        playing.delete(src);
+        try{src.stop()}catch{}
+        src.disconnect();
+      }
+    }
+    function start(key,wait=0) {
+      const isLoop=key==='loop';
+      if(!allowed()||!volume||(isLoop?!music:!fx))return;
+      if(isLoop&&[...playing].some(s=>s.loop))return;
+      if(!bank.has(key)){
+        const {samples,rate}=diceMusic(key);
+        const b=ctx.createBuffer(1,samples.length,rate);
+        b.getChannelData(0).set(samples);bank.set(key,b);
+      }
+      const src=ctx.createBufferSource();
+      src.kind=isLoop?'loop':'fx';
+      src.buffer=bank.get(key);src.loop=isLoop;
+      src.connect(bus);
+      src.onended=()=>{playing.delete(src);src.disconnect()};
+      playing.add(src);
+      src.start(ctx.currentTime+wait);
+    }
+    function refresh() {
+      if(bus)bus.gain.setTargetAtTime((volume/100)**1.35,ctx.currentTime,.012);
+      if(!allowed()||!volume) {stop();return}
+      if(!fx)stop('fx');
+      if(music&&active())start('loop');else stop('loop');
+    }
+    function updateButton(){
+      const b=$('[data-act="sound"]');
+      const on=enabled&&volume>0&&(fx||music);
+      b.setAttribute('aria-pressed',String(!!on));
+      b.setAttribute('aria-label',on?'音の設定　オン':'音の設定　消音中');
+      b.innerHTML=icon('<path d="M3 9h4l5-4v14l-5-4H3Z"/>'+(on?'<path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>':'<path d="m16 9 6 6m0-6-6 6"/>'))+`<span>${on?'音あり':'消音'}</span>`;
+    }
+    function resume(){
+      if(ctx&&enabled&&!document.hidden&&ctx.state!=='running'){
+        ctx.resume().catch(()=>say('音の設定でもう一度オンにしてね'));
+      }
+    }
+    function enable(){
+      try{
+        if(!ctx) {
+          const Audio=window.AudioContext||window.webkitAudioContext;
+          ctx=new Audio();
+          bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination);
+        }
+        enabled=true;
+        if(!volume)volume=40;
+        if(!music&&!fx)music=fx=true;
+        resume();refresh();
+        if(fx)start('rest');
+      }catch{enabled=false;stop();say('このブラウザでは音が使えません')}
+    }
+    function open() {
+      showSheet('音の設定',`<div class="reader">
+        <h3>音を出す</h3>${pick('volumeOn',enabled?'yes':'no',[['no','消音'],['yes','オン']])}
+        <label class="volumecontrol">音量<input id="loudness" min="0" max="100" step="1" value="${volume}" type="range"><output>${volume}%</output></label>
+        <label class="check"><input data-input="bgm" type="checkbox"${on(music)}>対戦中のBGM</label>
+        <label class="check"><input data-input="effects" type="checkbox"${on(fx)}>ダイス・攻撃・勝敗の音</label>
+        <p>このページ用に作った音です。対戦を終えるとBGMは止まります。ページを閉じると音の設定は戻ります。</p></div>`,
+        `<button class="quiet" data-act="hear"${off(!enabled||!fx||!volume)}>音を試す</button><button class="primary" data-act="close">とじる</button>`,true);
+    }
+    function toggleSound(yes) {
+      if(yes)enable();else {enabled=false;stop();if(ctx)ctx.suspend().catch(()=>{})}
+      updateButton();open();
+    }
+    function adjust(el) {
+      if(el.id==='loudness') {
+        volume=+el.value;
+        el.nextElementSibling.value=volume+'%';
+      }else if(el.dataset.input==='bgm')music=el.checked;
+      else fx=el.checked;
+      resume();refresh();updateButton();
+      const test=$('[data-act="hear"]');
+      if(test)test.disabled=!enabled||!fx||!volume;
+    }
+    function hide(){stop();if(ctx)ctx.suspend().catch(()=>{})}
+    function show(){if(allowed()&&active()){resume();refresh()}}
+    document.addEventListener('visibilitychange',()=>document.hidden?hide():show());
+    window.addEventListener('pagehide',hide);
+    window.addEventListener('pageshow',show);
+    function begin(){stop();resume();refresh()}
+    function action(line,done) {
+      if(done!==null)stop();
+      start(line.damage?'hit':'rest');
+      if(done!==null)start(typeof done!=='number'?'even':mode==='cpu'&&done===1?'loss':'win',.18);
+    }
+    return {open,adjust,updateButton,toggleSound,start,stop,begin,action};
+  })();
+
+  sound.updateButton();
   function moveSummary(m,dice) {
     const o=odds(m.cost,dice);
-    const manual=digital && !puzzle.useful(m);
-    return `<div class="move-summary">${cost(m)}<b>${m.name}${manual?'<small>　実物用</small>':''}</b><span class="track"><span style="width:${o.p*100}%"></span></span>${explainOdds(o)}</div>`;
+    const manual=digital && !available(m);
+    return `<div class="move-summary">${cost(m)}<b>${m.name}${manual?'<small>　対象外</small>':''}</b><span class="track"><span style="width:${o.p*100}%"></span></span>${explainOdds(o)}</div>`;
   }
   function readyCard(p,i) {
     const k=kits[p.cfg.id];
-    const usable=rowsFor(p,0).filter(m=>puzzle.useful(m)&&odds(m.cost,p.dice).hit).length;
+    const usable=rowsFor(p,0).filter(m=>available(m)&&odds(m.cost,p.dice).hit).length;
     return `<article class="panel side${i} prep ${mobile===i?'show':''}">
       <div class="paneltop"><span class="flag">${side(i)}</span><b>${i===1&&mode==='cpu'?(digital?'コンピューター':'CPUが提案する側'):i?'ふたりめ':'ひとりめ'}</b>
       <button class="text" data-act="edit" data-key="${i}">${symbols.edit}組みかえ</button></div>
       <div class="identity"><div class="bigcube">${cube(tones[i],i?2:3)}</div><div class="grow">
         <label class="chooser"><select class="product" aria-label="${side(i)}の商品" data-input="product" data-key="${i}">${productOptions(k.id)}</select><span>${symbols.down}</span></label>
-        <div class="sub">${noteFor(p)}</div>
+        <div class="sub">${noteFor(p)}${directional&&k.base&&p.cfg.box==='AB'?'（両方を所持）':''}</div>
       </div></div>
       <div class="summary-title"><strong>ワザ 4枚</strong><small>${k.steps?'進化前 ・ ':''}エネがそろう確率</small></div>
       ${rowsFor(p,0).map(m=>moveSummary(m,p.dice.slice(0,3))).join('')}
@@ -1090,10 +1396,10 @@ const Notebook = (() => {
     </article>`;
   }
   function setup() {
-    entry=null;game=null;
-    document.querySelectorAll('.pages button').forEach(b=>b.setAttribute('aria-pressed',String(digital===(b.dataset.key==='digital'))));
-    const issue=digital?plans.map((p,i)=>puzzle.check(p)?side(i)+'　'+puzzle.check(p):'').filter(Boolean):[];
-    app.innerHTML=`<section class="intro"><div><h2>${digital?'出目パズル対戦 <small class="variant">独自ルール</small>':'実物で対戦を記録'}</h2><p>${digital?'振ったダイスを分けて、いくつのワザを出せるかな？':'手元のセットをえらぼう。おすすめから始められるよ。'}</p></div>
+    sound.stop();entry=null;game=null;
+    document.querySelectorAll('.pages button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===(directional?'direction':digital?'digital':'physical'))));
+    const issue=digital?plans.map((p,i)=>puzzle.check(p,directional)?side(i)+'　'+puzzle.check(p,directional):'').filter(Boolean):[];
+    app.innerHTML=`<section class="intro"><div><h2>${digital?'出目パズル対戦 <small class="variant">独自ルール</small>':'実物で対戦を記録'}</h2><p>${directional?'向きと出目を見て、ダイスをワザに分けよう。先攻の最初は2個！':digital?'振ったダイスを分けて、いくつのワザを出せるかな？':'手元のセットをえらぼう。おすすめから始められるよ。'}</p></div>
       ${pick('mode',mode,[['cpu',symbols.robot+(digital?'CPUと対戦':'CPUに相談')],['pair',symbols.pair+(digital?'ふたりで対戦':'ふたりで記録')]],'modes')}</section>
       ${pick('mobile',mobile,plans.map((p,i)=>[i,side(i)+'　'+playerName(p)]),'mobilepick')}
       <div class="pair">${plans.map(readyCard).join('')}</div>
@@ -1101,7 +1407,7 @@ const Notebook = (() => {
       <section class="startbar"><div class="order"><b>先攻</b>${pick('first',first,[['draw','くじびき'],['0','1P'],['1',side(1)]])}</div>
         ${digital?`<label class="realcheck"><input type="checkbox" data-input="byHand"${on(byHand)}>実物の出目を入力</label>`:''}
         <button class="primary" data-act="start"${off(issue.length)}>${digital?'対戦スタート':'対戦を記録する'} ${symbols.arrow}</button></section>
-      <p class="fine">${digital?'実在のダイスとカードの数値で遊ぶ独自ルールです。キャラコロの向きや進化は使いません。':'実物のカードとコロを使う記録帳です。'+(mode==='cpu'?'CPU側はワザを提案します。':'ひとつの画面を交代で使います。')}<br class="mobilebr">数値は通常3個でのエネルギーの確率です。</p>
+      <p class="fine">${directional?'前の自分の番に出したワザは1回休み。向きは6通りを同じ確率と仮定した非公式のパズルです。':digital?'実在のダイスとカードの数値で遊ぶ独自ルールです。キャラコロの向きや進化は使いません。':'実物のカードとコロを使う記録帳です。'+(mode==='cpu'?'CPU側はワザを提案します。':'ひとつの画面を交代で使います。')}<br class="mobilebr">数値は通常3個でのエネルギーの確率です。</p>
       <button class="ref text" data-act="sources">資料・計算のしかた</button>`;
   }
 
@@ -1170,7 +1476,7 @@ const Notebook = (() => {
         <div class="list">${hand.map((m,j)=>{
           const checked=sel.includes(j), o=odds(m.cost,visible);
           return `<button class="checkmove" data-act="pick" data-key="${j}" aria-pressed="${checked}"${off(hand.length===4||(!checked&&sel.length>=4))}>
-            <span class="tick">${checked?symbols.check:''}</span><span class="grow"><b>${m.name}</b><small>${m.cost==='進'?'進化サイコロ':digital&&!puzzle.useful(m)?'実物ノートのみ':`${m.type}タイプ ・ 基本 ${m.value}`}</small></span>
+            <span class="tick">${checked?symbols.check:''}</span><span class="grow"><b>${m.name}</b><small>${m.cost==='進'?'進化サイコロ':digital&&!available(m)?'この対戦では対象外':`${m.type}タイプ ・ 基本 ${m.value}`}</small></span>
             ${cost(m)}<span class="chance">${explainOdds(o)}<small>${o.hit} / ${o.total}</small></span></button>`;
         }).join('')}</div>
         <button class="quiet wide" data-act="fit"${off(!correct)}>この4枚でダイスを組み直す</button>`;
@@ -1373,21 +1679,26 @@ const Notebook = (() => {
   }
 
 
-  let picked=0, manual=[], rounds=[], cpuTimer=null;
+  let picked=0, manual=[], manualPose=null, rounds=[], cpuTimer=null;
   const computer=()=>mode==='cpu'&&game?.turn===1;
   function puzzleHelp() {
     showSheet('出目パズルのあそび方',`<div class="reader">
       <h3>1　画面だけで遊べます</h3>
       <p>「CPUと対戦」か「ふたりで対戦」をえらび、対戦スタート。おすすめはセットの中から計算します。「組みかえ」でワザやダイスを変えられます。</p>
       <p>「1手の試算」では先にワザを1枚選び、2個か3個の出目と6通りの向きを比べます。簡易対戦とは別の計算欄です。</p>
-      <h3>2　3個の出目を分けよう</h3>
+      <p>音を出したいときは、上のスピーカーを押してオンにします。BGMと効果音は別々に切り替えられます。</p>
+      <h3>2　ダイスの出目を分けよう</h3>
       <p>振ってから、出せるワザをタップ。別のダイスが残れば、同じ番にもうひとつ選べます。どのダイスを使うかは自動で割り当てます。同じワザは1度まで。もう一度タップするとはずせます。</p>
       <p>同じ面に2つの文字があったら2個分。別々のワザには分けられません。「空」はそら、「無」はどの色でも使えます。</p>
       <h3>3　ワザを決めよう</h3>
       <p>迷ったら「おまかせ」。選んだワザをまとめて決定します。出せなければ交代です。相手のHPを0にしたら勝ち。CPUの番は自動です。ふたりなら交代で同じ画面を使ってね。</p>
       <h3>このパズルだけのルール</h3>
-      <p>プラコロの実物とは手順も判定も異なります。全員毎回3個で、前の番のワザも使えます。実在のコストと基本値を使い、弱点は対象ごとに20を足します。エレキラッシュは対象外です。</p>
-      <p>表示した回復は最大120まで、反動は回復後に、軽減は次に受ける合計に1回だけ適用します。向き、進化、次の個数変更、反射、振り直し等は使いません。実物用と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
+      <p>プラコロの実物とは手順も判定も異なります。攻撃で相手の弱点をつくと20を足します。エレキラッシュは対象外です。</p>
+      <h3>向きつき対戦</h3>
+      <p>先攻の最初だけ2個。いつもは3個です。少ない番は使うダイスを自分で変えられます。ダイスといっしょに向きが1つ決まり、同じ番に選ぶワザすべてで使います。前の自分の番に出したワザは1回休み。出せなければ「交代する」で次の番に戻ります。</p>
+      <p>向きと出目の両方を見て、出すワザを決めよう。エネの数で変わる追加分は、そのワザに割り当てた分を数えます。複数なら「決定」の横の合計を見てね。ダイスの減少は重ねて次の対象の番だけ。0個なら向きだけを振ります。個数が負になったら未決着です。</p>
+      <h3>簡易対戦</h3><p>全員毎回3個。前の番のワザも使えます。向きや個数変更は使いません。</p>
+      <p>表示した回復は最大120まで、反動は回復後に、軽減は次に受ける合計に1回だけ適用します。進化、反射、振り直し等は使いません。対象外と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
       <p>実物入力のときは、人の番だけ各ダイスの目を入力します。実物のルールに沿って対戦を記録したいときは「実物ノート」へ。</p></div>`,
       `<button class="quiet" data-act="sources">資料と確率</button><button class="primary" data-act="close">わかった</button>`);
   }
@@ -1398,8 +1709,9 @@ const Notebook = (() => {
   function startPuzzle() {
     notice.textContent='';
     clearTimeout(cpuTimer);
-    game=puzzle.start(plans,first==='draw'?Math.floor(Math.random()*2):Number(first));
-    rounds=[];picked=0;manual=[];historyOpen=false;
+    game=puzzle.start(plans,first==='draw'?Math.floor(Math.random()*2):Number(first),directional);
+    rounds=[];picked=0;manual=[];manualPose=null;historyOpen=false;
+    sound.begin();
     playView();window.scrollTo(0,0);runComputer();
   }
   function runComputer() {
@@ -1410,7 +1722,7 @@ const Notebook = (() => {
       if(game!==turn) return;
       if(sheet.open){runComputer();return}
       if(!game.faces) {
-        game=puzzle.roll(game);
+        game=puzzle.roll(game);sound.start('roll');
         picked=puzzle.autoPick(game);
         playView();runComputer();
       } else submitPuzzle();
@@ -1419,12 +1731,16 @@ const Notebook = (() => {
   function submitPuzzle() {
     const next=puzzle.settle(game,picked);
     rounds.push(next.line);
-    game=next.state;manual=[];picked=0;
+    game=next.state;manual=[];manualPose=null;picked=0;
+    sound.action(next.line,game.done);
     playView();window.scrollTo(0,0);runComputer();
   }
   function brief(row) {
     const results=[];
     if(row.raw) results.push(`${row.damage}ダメージ`);
+    if(row.facing) results.push(`向き＋${row.facing}込み`);
+    if(row.ownDice)results.push(`次の自分は${-row.ownDice}個減`);
+    if(row.otherDice)results.push(`次の相手は${-row.otherDice}個減`);
     if(row.bonus) results.push(`弱点＋${row.bonus}`);
     if(row.blocked) results.push(`軽減−${row.blocked}`);
     if(row.heal) results.push(`回復＋${row.heal}`);
@@ -1433,7 +1749,7 @@ const Notebook = (() => {
     return results.join(' ・ ')||'ダメージなし';
   }
   function lineText(row) {
-    return `<b>${side(row.turn)}　${row.selected.map(m=>m.name).join(' ＋ ')||'そろわず'}</b>　${brief(row)}`;
+    return `<b>${side(row.turn)}　${row.pose!=null?math.postures[row.pose]+'・':''}${row.selected.map(m=>m.name).join(' ＋ ')||'そろわず'}</b>　${brief(row)}`;
   }
   function puzzleScore(i) {
     const hp=game.hp[i];
@@ -1441,32 +1757,64 @@ const Notebook = (() => {
       <span class="flag">${side(i)}</span><small>HP</small><strong>${hp}</strong>
       <span class="weak">弱点 ${pip(game.weak[i])}</span></div>
       <div class="meter"><div style="width:${hp/1.2}%"></div></div>
-      <small>${game.guards[i]?`次に ${game.guards[i]} 軽減`:game.turn===i&&game.done===null?'いまの番':'　'}</small></div>`;
+      <small>${game.done!==null?'　':[game.turn===i?'いまの番':'',game.guards[i]?`${game.guards[i]}軽減`:'',game.delta[i]?`${game.delta[i]}個`:''].filter(Boolean).join(' ・ ')||'　'}</small></div>`;
   }
+
   function puzzleButton(m,i,ways,parts) {
-    const bit=1<<i, selected=!!(picked&bit), allowed=ways.has(picked^bit);
-    const effects=[];
-    if(m.value) effects.push(`攻撃 ${m.value}${!m.noBoost&&m.type===game.weak[1-game.turn]?' ＋20':''}`);
-    if(m.loss) effects.push(`反動 ${m.loss}`);
-    if(m.guard) effects.push(`軽減 ${m.guard}`);
-    if(m.heal) effects.push(`回復 ${m.heal}`);
-    const label=!puzzle.useful(m)?'実物用':!game.faces?'':selected?'選択中':allowed?'使える':ways.has(bit)?'重複':'不足';
+    const p=game.turn, bit=1<<i, selected=!!(picked&bit), allowed=ways.has(picked^bit);
+    const effects=[],strong=directional;
+    const resting=!!(game.rest[p]&bit);
+    if(strong&&available(m)&&ways.has(bit)){
+      const item=puzzle.tally(game,bit,ways);
+      if(item.raw)effects.push(`攻撃 ${item.raw+item.bonus}`);
+      if(item.heal)effects.push(`回復 ${item.heal}`);
+      if(item.loss)effects.push(`反動 ${item.loss}`);
+      if(item.guard)effects.push(`軽減 ${item.guard}`);
+      if(item.ownDice)effects.push(`自分${item.ownDice}個`);
+      if(item.otherDice)effects.push(`相手${item.otherDice}個`);
+      if(!effects.length)effects.push('効果なし');
+    } else if(strong) {
+      if(available(m))effects.push(m.value?`基本 ${m.value}`:'向き・効果で変化');
+    } else {
+      if(m.value) effects.push(`攻撃 ${m.value}${!m.noBoost&&m.type===game.weak[1-game.turn]?' ＋20':''}`);
+      if(m.loss) effects.push(`反動 ${m.loss}`);
+      if(m.guard) effects.push(`軽減 ${m.guard}`);
+      if(m.heal) effects.push(`回復 ${m.heal}`);
+    }
+    const label=!available(m)?'対象外':resting?'前の番':!game.faces?'':selected?'選択中':allowed?'使える':ways.has(bit)?'重複':'不足';
     return `<button class="bookmove tile" data-act="playpick" data-key="${i}" aria-pressed="${selected}"${off(!allowed||computer())}>
-      <span class="grow"><b>${m.name}</b><small>${effects.join('　')||'実物ノートのみ'}</small></span>
-      ${cost(m)}<span class="selectlabel">${selected?symbols.check:label}</span></button>`;
+      <span class="grow"><b>${m.name}</b><small>${effects.join('　')||'使えません'}</small></span>
+      ${cost(m)}<span class="selectlabel${resting?' locked':''}">${selected?symbols.check:label}</span></button>`;
+  }
+  function directionPanel(cpu,physical) {
+    if(!game.directional)return '';
+    const {ids,pose,faces}=game;
+    const num=ids.length,show=faces?pose:manualPose;
+    const value=show==null?'？':math.postures[show];
+    const arrow=['↑','↓','◎','⊗','←','→'];
+    const selector=!cpu&&!faces&&(num===2||num===1);
+    return `<div class="direction">
+      <span class="compass"><b aria-hidden="true">${arrow[show]||'◇'}</b> 向き　<strong>${value}</strong></span>
+      <span>${game.number===1?'先攻初回':num<3?'個数減':'通常'} ・ ${num}個</span>
+      ${selector?`<div class="choosepack">${[0,1,2].map(j=>{
+        const on=num===2?!ids.includes(j):ids.includes(j);
+        return `<button data-act="playdice" data-key="${j}" aria-pressed="${on}">${j+1}番${num===2?'を外す':'を使う'}</button>`;
+      }).join('')}</div>`:''}
+    </div>
+    ${physical&&!faces?`<div class="choosepose">${math.postures.map((name,i)=>`<button data-act="playpose" data-key="${i}" aria-pressed="${manualPose===i}">${name}</button>`).join('')}</div>`:''}`;
   }
   function playView() {
     const p=game.turn, cpu=computer(), faces=game.faces, ways=puzzle.allocations(game);
     const done=game.done, last=rounds.at(-1), parts=ways.get(picked)?.parts||[];
     const physical=byHand&&!cpu;
-    const rolled=faces||manual;
+    const n=game.ids.length, rolled=faces||manual;
     const empty=ways.size===1;
-    const prompt=cpu?(faces?'CPUがワザをえらんだよ':'CPUが振ります'):!faces?(physical?'出た面を3つ入力しよう':'ダイスを振ろう'):empty?'使えるワザがないよ':picked?brief(puzzle.tally(game,picked)):'ダイスを分けてワザをえらぼう';
-    const endLabel=typeof done==='number'?side(done)+' の勝ち！':done==='limit'?'120手で終了・未決着':'同時に0・未決着';
-    const tray=[0,1,2].map(j=>{
+    const prompt=cpu?(faces?'CPUがワザをえらんだよ':'CPUが振ります'):!faces?(physical?directional?'向きと出た面を入力しよう':'出た面を3つ入力しよう':directional&&n<3?`${n}個と向きを振ろう`:'ダイスを振ろう'):empty?'使えるワザがないよ':picked?brief(puzzle.tally(game,picked,ways)):'ダイスを分けてワザをえらぼう';
+    const endLabel=typeof done==='number'?side(done)+' の勝ち！':done==='limit'?'120手で終了・未決着':done==='range'?'個数が負のため未決着':'同時に0・未決着';
+    const tray=game.ids.map((id,j)=>{
       const used=parts.findIndex(x=>x&(1<<j));
-      return `<div class="stone ${used>=0?'spent':''}"><span>${rolled[j]?pip(rolled[j]):cube(tones[p],j+1)}</span>
-        <small>${used<0?`${j+1}個目`:game.hands[p][used].name}</small></div>`;
+      return `<div class="stone ${used>=0?'spent':''}"><span>${rolled[j]?pip(rolled[j]):cube(tones[p],id+1)}</span>
+        <small>${used<0?`${id+1}番`:game.hands[p][used].name}</small></div>`;
     }).join('');
     app.innerHTML=`<div class="play"><div class="toolbar"><button class="text" data-act="playexit">${symbols.back} 準備に戻る</button>
       <b>出目パズル対戦</b><button class="text" data-act="playinspect">${symbols.dice} ダイスを見る</button></div>
@@ -1478,18 +1826,19 @@ const Notebook = (() => {
         `<section class="panel current side${p}">
         <div class="summary-title"><h2><span class="counter">${game.number}手目</span> ${side(p)} の番</h2>
         <span class="rulepin">1個のダイスは1回まで</span></div>
-        <div class="spread">${tray}</div>
-        ${physical&&!faces?game.dice[p].map((d,j)=>`<div class="manualrow"><b>${j+1}</b>${[...new Set(d)].map(f=>`<button data-act="playface" data-key="${j}.${f}" aria-pressed="${manual[j]===f}">${pip(f)}</button>`).join('')}</div>`).join(''):''}
+        ${directionPanel(cpu,physical)}
+        <div class="spread">${tray||'<small>この番は向きだけです</small>'}</div>
+        ${physical&&!faces?game.ids.map((id,j)=>`<div class="manualrow"><b>${id+1}</b>${[...new Set(game.dice[p][id])].map(f=>`<button data-act="playface" data-key="${j}.${f}" aria-pressed="${manual[j]===f}">${pip(f)}</button>`).join('')}</div>`).join(''):''}
         <div class="bookrows">${game.hands[p].map((m,i)=>puzzleButton(m,i,ways,parts)).join('')}</div>
         <div class="commit"><b role="status">${prompt}</b>
           <div>${cpu?`<span class="robot">${symbols.robot} CPUの番</span>`:!faces?
-            `<button class="primary" data-act="playroll"${off(physical&&manual.filter(Boolean).length!==3)}>${symbols.dice}${physical?'出目を決める':'ダイスを振る'}</button>`:
+            `<button class="primary" data-act="playroll"${off(physical&&(manual.filter(Boolean).length!==n||directional&&manualPose==null))}>${symbols.dice}${physical?'出目を決める':'ダイスを振る'}</button>`:
             `${empty?'':`<button class="text" data-act="playauto">${symbols.star}おまかせ</button>`}
             <button class="primary" data-act="playcommit"${off(!picked&&!empty)}>${empty?'交代する':'決定'}${symbols.arrow}</button>`}</div></div>
         </section>`}
       <details id="history"${historyOpen?' open':''}><summary>出目とワザ　${rounds.length}手</summary>
       ${rounds.slice().reverse().map(r=>`<p class="event">${r.number}手目　${r.faces.map(pip).join(' ')}　${lineText(r)}　HP ${r.nextHp.join(' / ')}</p>`).join('')||'<p>ダイスを振って、最初のワザをえらぼう。</p>'}</details>
-      <p class="fine">独自の出目パズルです。実物の向きによる追加効果などは扱いません。</p></div>`;
+      <p class="fine">${directional?'全ワザで同じ向きを使う独自のパズルです。使ったワザは次の自分の番に1回休み。':'独自の出目パズルです。実物の向きによる追加効果などは扱いません。'}</p></div>`;
     $('#history').ontoggle=e=>{historyOpen=e.target.open};
   }
   function gameAction(act,v) {
@@ -1504,11 +1853,17 @@ const Notebook = (() => {
     }
     if(game.done!==null){if(act==='playagain') startPuzzle();return}
     if(computer())return;
+    if(act==='playdice'&&!game.faces) {
+      const n=Number(v);
+      game=puzzle.chooseDice(game,game.ids.length===2?[0,1,2].filter(i=>i!==n):[n]);
+      manual=[];manualPose=null;
+    }
+    if(act==='playpose'&&byHand&&!game.faces)manualPose=Number(v);
     if(act==='playface'&&byHand&&!game.faces) {
       const [j,f]=v.split('.');manual[j]=f;
     }
     if(act==='playroll'&&!game.faces){
-      game=puzzle.roll(game,byHand?manual:null);
+      game=puzzle.roll(game,byHand?manual:null,Math.random,manualPose);sound.start('roll');
     } else if(act==='playauto'&&game.faces) {
       picked=puzzle.autoPick(game);
     } else if(act==='playpick'&&game.faces) {
@@ -1535,12 +1890,15 @@ const Notebook = (() => {
     showSheet('資料・計算のしかた',`<div class="reader">
       <p>2026年12月31日確認。画面対戦は独自の出目パズル、実物ノートは構成計算と記録用です。各リンクは外部サイトを開きます。</p>
       <h3>対象</h3><p>スタート11種、たんけん12種、進化セット3系統。段階を含めた名前は29種。通常のワザ240件（配布11件を含む）と進化用6件です。再録は重複して数えません。</p>
-      <p>画面対戦はスタート・たんけんの23種のうち、基本値などを使えるワザ200件に対応します。向きや相手の技だけで値が決まるもの等は実物用です。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
-      <h3>確率とおすすめ</h3><p>エネコロの各面は独立・等確率。2個は36通り、3個は216通りです。同じ絵柄の面も別々に数え、指定色を確保した残りを無色に充てます。「進」は別のサイコロで4/6とします。キャラコロの出やすさは計算に使いません。</p>
-      <p>画面対戦のおすすめは3個で出せるワザが多い構成を優先。実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
+      <p>向きつき対戦はスタート・たんけん23種で${math.size}件。簡易対戦は同じ23種で基本値などを使える200件。2つの範囲は重なります。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
+      <h3>確率とおすすめ</h3><p>エネコロの各面は独立・等確率。2個は36通り、3個は216通りです。同じ絵柄の面も別々に数え、指定色を確保した残りを無色に充てます。「進」は別のサイコロで4/6とします。表示する確率には向きの条件を含みません。</p>
+      <p>画面対戦は3個で出せるワザが多い構成を優先。向きつき対戦と実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
       <p>実物ノートの提案では前の番の失敗も使用済みと仮定。相手の弱点と残りHPなどを加味します。条件付きの失敗、反射、連続、向き、強制変更などの判定は扱いません。効果や出目を記録してもHPは手動です。チップやダイスが途中で変わる場合、事前の確率はそのままでは使えません。</p>
+      <h3>向きつき対戦の仮定</h3>
+      <p><a href="https://koroken.jp/contents/simulation-method/" target="_blank" rel="noreferrer">コロ研の暫定的な計算前提</a>を参考に、立ち、逆立ち、あおむけ、うつぶせ、左向き、右向きを各1/6（左右合計1/3）とします。実測値や公式裁定ではありません。出目を見た後の複数選択、全ワザで共通の向き、使った全ワザを次の自分の番に休む点は独自です。宣言後に失敗する手順はなく、使える組がなければ交代します。</p>
+      <p>弱点と追加分を先に合計し、直前の軽減分を引きます。最低0。軽減は重ねて次の相手の番の終わりまで。回復を上限120に収めてから反動を引きます。同時に0・個数が負の場合と120手で決着しない場合は未決着。CPUは公開された出目、HPと効果から今の番の全候補を比べます。コロ研の勝率計算や先読みは使いません。</p>
       <h3>1手の試算</h3>
-      <p>簡易対戦とは別の計算欄です。スタート・たんけん23種のうち、照合できた通常ワザ${math.size}件で、先に1枚を選んで2個または3個での結果を計算します。向きは6通りの条件を比較し、確率は付けません。記録中は実物の出目を使います。入力した軽減以外の相手の特殊効果、次の手番の処理は含みません。</p>
+      <p>対戦とは別の計算欄です。スタート・たんけん23種のうち、照合できた通常ワザ${math.size}件で、先に1枚を選んで2個または3個での結果を計算します。向きは6通りの条件を比較し、確率は付けません。記録中は実物の出目を使います。入力した軽減以外の相手の特殊効果、次の手番の処理は含みません。</p>
       <p>配布・進化・連続や反射を含む複雑な処理、資料で数値や向きが分かれる「つじぎり」「だましうち」などは試算対象外です。実物ノートは記入式です。</p>
       <h3>資料による違い</h3>
       <p>表記や数値に差があるため、スタート09の本体は凸が鋼・水・雷、凹が闘・空・超、エアカッターは空1と無3、チャージばさみは草2、ぜったいれいどは水4、つじぎりは基本30で計算しました。個別カードの原本とは全件照合できていません。</p>
@@ -1565,15 +1923,19 @@ const Notebook = (() => {
     temporary=next;
     showSheet('今の記録を閉じますか？',`<p>この対戦の記録${log.length}件が消えます。セットの組み合わせは引き継ぎます。</p>`,footer('記録を閉じる','confirm'));
   }
-  document.addEventListener('input',e=>{if(e.target.id==='memo') draft.note=e.target.value});
+  document.addEventListener('input',e=>{
+    if(e.target.id==='memo')draft.note=e.target.value;
+    if(e.target.id==='loudness')sound.adjust(e.target);
+  });
   document.addEventListener('change',e=>{
     const el=e.target,v=el.value,i=+el.dataset.key;
     switch(el.dataset.input) {
       case 'byHand': byHand=el.checked;break;
+      case 'bgm': case 'effects': sound.adjust(el);break;
       case 'mathmove': desk.index=+v;desk.values=[];viewDesk();break;
       case 'hpcalc': desk.stats[el.dataset.key]=+v;viewDesk();break;
       case 'addition': el.nextElementSibling.textContent='＋ 1組';break;
-      case 'product': plans[i]=recommend(setting(v)); setup(); break;
+      case 'product': plans[i]=recommend(directional?Notebook.directionSetting(v):setting(v)); setup(); break;
       case 'promo': replan({...edit.p.cfg,promo:el.checked}); break;
       case 'base': replan({...edit.p.cfg,base:v}); break;
       case 'hp': draft.hp[i]=+v;formView();break;
@@ -1592,8 +1954,16 @@ const Notebook = (() => {
     if(act.startsWith('play')){gameAction(act,v);return}
     switch(act) {
       case 'page':
-        if(digital!==(v==='digital')) {
-          const go=()=>{digital=v==='digital';setup();window.scrollTo(0,0)};
+        if(v!==(directional?'direction':digital?'digital':'physical')) {
+          const go=()=>{
+            const before=directional;
+            digital=v!=='physical';directional=v==='direction';
+            if(before!==directional) {
+              otherPlans[before]=plans;
+              plans=otherPlans[directional]||plans.map(p=>recommend(p.cfg));
+            }
+            setup();window.scrollTo(0,0);
+          };
           if(game && game.done===null) confirmEnd(go);else if(entry)leave(go);else go();
         } else if(game) gameAction('playexit');else if(entry)leave(setup);
         break;
@@ -1601,6 +1971,9 @@ const Notebook = (() => {
       case 'first': first=v;setup();break;
       case 'mobile': mobile=i;setup();break;
       case 'help': help();break;
+      case 'sound': sound.open();break;
+      case 'volumeOn': sound.toggleSound(v==='yes');break;
+      case 'hear': sound.start('roll');break;
       case 'sources': sources();break;
       case 'close': if(desk?.fromBook) formView();else if(openSlot) backToDice();else sheet.close();break;
       case 'math': openDesk(i);break;

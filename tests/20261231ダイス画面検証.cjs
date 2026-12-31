@@ -105,7 +105,7 @@ async function run(){
       const hp=(await p.locator('.hp strong').allTextContents()).map(Number);
       assert.ok(hp.includes(0)&&Math.max(...hp)>0);
       const n=await p.locator('.event').count();
-      assert.ok(n>=3&&n<=120);
+      assert.ok(n>=2&&n<=120);
       console.log(name,end,n+'手',hp);
       await snap(p,name+'結果');
       await tap(p,'playagain');
@@ -119,6 +119,7 @@ async function run(){
     async function compareResult(name,width,height) {
       const p=await page(width,height);
       await home(p,false);
+      await tap(p,'page','digital');
       await tap(p,'math','0');
       assert.match(await p.locator('[data-input=mathmove] option:checked').textContent(),/かじる/);
       assert.match(await p.locator('[data-input=mathmove] option:disabled').textContent(),/エレキラッシュ/);
@@ -163,6 +164,150 @@ async function run(){
       console.log(name,'準備での6方向・エネ不足と実物記録の2個・3個・失敗後の連続使用制限 OK');
       await p.close();
     }
+
+    async function soundRound(name,kind,quick=false) {
+      const p=await page(kind==='cpu'?1280:390,kind==='cpu'?850:844,kind==='cpu'?9:37);
+      await p.addInitScript(()=>{
+        // 実際にマスター出力へつながる枝を並列で監視。音声データは送信しない。
+        const Original=window.AudioContext, alive=new Set();
+        const counts={contexts:0,loops:0,peaks:0,rolls:0,end:0,hits:0};
+        let tap;
+        window.AudioContext=class extends Original{constructor(...args){super(...args);counts.contexts++}};
+        const connect=AudioNode.prototype.connect;
+        AudioNode.prototype.connect=function(to,...args) {
+          if(to===this.context.destination){
+            tap=this.context.createAnalyser();tap.fftSize=2048;
+            connect.call(this,tap);
+          }
+          return connect.call(this,to,...args);
+        };
+        const prot=AudioBufferSourceNode.prototype;
+        const start=prot.start,stop=prot.stop;
+        const clear=node=>{if(node.loop)alive.delete(node);counts.loops=alive.size};
+        prot.start=function(...args){
+          if(this.loop){
+            alive.add(this);counts.loops=alive.size;
+            counts.peaks=Math.max(counts.peaks,alive.size);
+          }else if(this.buffer.duration>1)counts.end++;
+          else if(this.buffer.getChannelData(0).some((n,i)=>i>6600&&Math.abs(n)>.001))counts.rolls++;
+          else counts.hits++;
+          this.addEventListener('ended',()=>clear(this));
+          return start.apply(this,args);
+        };
+        prot.stop=function(...args){clear(this);return stop.apply(this,args)};
+        window.probe=()=>{
+          let rms=0;
+          if(tap){
+            const values=new Float32Array(tap.fftSize);tap.getFloatTimeDomainData(values);
+            rms=Math.sqrt(values.reduce((sum,v)=>sum+v*v,0)/values.length);
+          }
+          return {...counts,rms};
+        };
+      });
+      const levels=()=>p.evaluate(()=>window.probe());
+      await home(p,false);
+      if(quick)await tap(p,'page','digital');
+      if(kind==='pair')await tap(p,'mode','pair');
+      await tap(p,'first',0);
+      assert.equal((await levels()).contexts,0);
+      await tap(p,'sound');
+      assert.equal((await levels()).contexts,0);
+      await tap(p,'volumeOn','yes');
+      await p.locator('#loudness').focus();await p.keyboard.press('ArrowLeft');
+      assert.equal(await p.locator('.volumecontrol output').textContent(),'39%');
+      if(!quick)await snap(p,name+'音量',false);
+      await tap(p,'close');await tap(p,'start');
+      await p.waitForFunction(()=>window.probe().rms>.002);
+      const initial=await levels();
+      assert.equal(initial.loops,1);
+      if(!quick){
+        assert.equal(await p.locator('.stone').count(),2);
+        await tap(p,'playdice','0');
+        assert.equal(await button(p,'playdice','0').getAttribute('aria-pressed'),'true');
+        await snap(p,name+'先攻',false);
+      }
+      await tap(p,'sound');
+      await p.locator('[data-input=bgm]').uncheck();
+      assert.equal((await levels()).loops,0);
+      await p.locator('[data-input=bgm]').check();
+      assert.equal((await levels()).loops,1);
+      await p.locator('[data-input=effects]').uncheck();await p.locator('[data-input=effects]').check();
+      await tap(p,'volumeOn','no');
+      assert.equal((await levels()).loops,0);
+      await tap(p,'volumeOn','yes');await tap(p,'close');
+      assert.equal((await levels()).contexts,1);
+      await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});
+      assert.equal((await levels()).loops,0);
+      await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+      await p.waitForFunction(()=>window.probe().rms>.001&&window.probe().loops===1);
+      await tap(p,'sound');
+      await p.locator('#loudness').focus();await p.keyboard.press('Home');
+      await p.waitForFunction(()=>window.probe().rms===0&&window.probe().loops===0);
+      await p.keyboard.press('End');await p.waitForFunction(()=>window.probe().rms>.007);
+      await tap(p,'close');
+      for(let n=0;n<120;n++){
+        await p.locator('[data-act=playroll], [data-act=playagain]').first().waitFor();
+        if(await button(p,'playagain').count())break;
+        await tap(p,'playroll');
+        if(await button(p,'playauto').count())await tap(p,'playauto');
+        await tap(p,'playcommit');
+      }
+      const end=await p.locator('.done h2').textContent();
+      assert.match(end,/勝ち/);
+      await p.waitForFunction(()=>window.probe().end===1&&window.probe().rms>.001);
+      await p.waitForTimeout(470);
+      await p.waitForFunction(()=>window.probe().rms>.001);
+      const stats=await levels();
+      assert.equal(stats.loops,0);assert.equal(stats.peaks,1);
+      assert.equal(stats.contexts,1);assert.ok(stats.rolls&&stats.hits);
+      await p.waitForFunction(()=>window.probe().rms===0);
+      await tap(p,'playagain');assert.equal((await levels()).loops,1);
+      await tap(p,'playexit');await tap(p,'confirm');
+      await p.waitForFunction(()=>window.probe().rms===0&&window.probe().loops===0);
+      assert.equal((await levels()).peaks,1);
+      console.log(name,end,'BGM出力実効値',initial.rms.toFixed(4),'単一ループ・効果音・勝敗・復帰・停止 OK');
+      await p.close();
+    }
+
+    async function manualRound(prefix) {
+      const p=await page(1024,768);
+      await home(p,false);
+      await tap(p,'mode','pair');await tap(p,'first','0');
+      await p.locator('[data-input=product]').nth(1).selectOption('S03');
+      await p.locator('[data-input=byHand]').check();
+      await tap(p,'start');
+      await tap(p,'playdice',2);
+      const input=async(f,pose)=>{
+        assert.ok(await button(p,'playroll').isDisabled());
+        for(const [j,face] of f.entries())await tap(p,'playface',j+'.'+face);
+        assert.ok(await button(p,'playroll').isDisabled());
+        await tap(p,'playpose',pose);await tap(p,'playroll');
+      };
+      const move=name=>p.locator('[data-act=playpick]').filter({hasText:name});
+      await input(['鋼','雷'],0);
+      await move('かじる').tap();await move('アイアンテール').tap();
+      assert.match(await p.locator('.commit').textContent(),/80ダメージ/);
+      await snap(p,prefix+'弱点と追加効果');
+      await tap(p,'playcommit');
+      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['120','40']);
+      await input(['水','草','雷'],0);
+      await move('みずでっぽう').tap();
+      assert.match(await p.locator('.commit').textContent(),/軽減−10/);
+      await tap(p,'playcommit');
+      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['100','40']);
+      await input(['雷鋼','雷雷','雷'],4);
+      assert.ok(await move('かじる').isDisabled()&&await move('アイアンテール').isDisabled());
+      assert.equal(await p.locator('.locked').count(),2);
+      await move('10まんボルト').tap();
+      await snap(p,prefix+'前の番と向き');
+      await tap(p,'playcommit');
+      assert.match(await p.locator('.done h2').textContent(),/1P の勝ち/);
+      await tap(p,'playagain');
+      assert.equal(await p.locator('.locked').count(),0);
+      assert.equal(await p.locator('.manualrow').count(),2);
+      await p.close();
+      console.log('2人戦・手入力 先攻2個→弱点追加と防御→軽減→2枚休み→決着・再戦 OK');
+    }
     async function physical() {
       const p=await page(820,1180);
       await home(p,false);
@@ -198,6 +343,7 @@ async function run(){
     async function custom() {
       const p=await page(390,844);
       await p.goto(pathToFileURL(path.join(root,target)).href);
+      await tap(p,'page','digital');
       await tap(p,'edit',0);
       await p.locator('[data-act=pick][aria-pressed=true]').first().tap();
       assert.ok(await button(p,'save').isDisabled());
@@ -267,7 +413,9 @@ async function run(){
     console.log('file 直開き 20リンクと新しいイラスト OK');
     await Promise.all([digital('PC',1280,850,'cpu',0,15),digital('iPad横',1024,768,'pair',1,20),
       digital('スマホ縦',390,844,'cpu',null,5),digital('スマホ横',844,390,'pair',0,50),custom(),physical(),
-      compareResult('スマホ',390,844),compareResult('iPad',1024,768)]);
+      compareResult('スマホ',390,844),compareResult('iPad',1024,768),manualRound('実物入力')]);
+    await Promise.all([soundRound('PC','cpu'),soundRound('スマホ','pair'),
+      soundRound('簡易PC','cpu',true),soundRound('簡易スマホ','pair',true)]);
     assert.deepEqual(errors,[]);
   }finally{
     server.close();await browser.close();
