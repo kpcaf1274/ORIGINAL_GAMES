@@ -1034,3 +1034,42 @@ test('ダイスの放物運動、壁・接触、出目の抽選と上面、停�
   }
   console.log('軌道検証',spins,'回',draws,'個 接触',contacts,'抽選の各面の最少・最多',Math.min(...hist.flat()),Math.max(...hist.flat()));
 });
+
+test('絵記号は投擲と結果で共通。23セットの全カードが基本値と向き、付帯条件を表示できる',()=>{
+  assert.equal(html.match(/data:image\/webp;base64,/g).length,2);
+  assert.ok(html.includes('stamp(ctx,path,50,50')&&html.includes('paintMark(ctx,value,dir)'));
+  assert.doesNotMatch(html,/ctx\.fillText\(value|data-act="page" data-key="(?:digital|direction)"/);
+  const facts=new Map();
+  for(const k of [...bases,...boxes]) {
+    const cfg=api.directionSetting(k.id);
+    if(k.promo)cfg.promo=true;
+    for(const m of shelves(cfg)[0]){
+      const info=puzzle.facts(m);
+      assert.ok(info.rules.length>0,k.id+' '+m.name);
+      assert.doesNotMatch(JSON.stringify(info),/undefined|NaN|null/);
+      assert.match(info.label,/^(?:基本 \d+|向きで変化|相手の基本)$/);
+      if(info.label.startsWith('基本'))assert.equal(info.label,'基本 '+puzzle.basic(m));
+      for(const rule of info.rules){
+        assert.match(rule.mask,/^[立逆仰伏左右]*$/);
+        assert.equal(new Set(rule.mask).size,rule.mask.length);
+        assert.ok(rule.full&&rule.short);
+      }
+      facts.set(k.id+'/'+m.name,info);
+    }
+  }
+  assert.equal(facts.size,207);
+  const line=(id,mask)=>facts.get(id).rules.find(r=>r.mask===mask);
+  assert.equal(line('S04/かじる','立仰').short,'＋30');
+  assert.match(line('S04/10まんボルト','逆仰伏').short,/次の自分のダイス−2個/);
+  assert.match(line('S04/エレキラッシュ','立仰').full,/全部ふり直し.*20.*向きだけ/);
+  assert.match(line('S03/ハイドロアンガー','立仰伏').short,/HP40以下.*60/);
+  assert.match(line('S03/からにこもる','伏').short,/HP＋30/);
+  assert.match(line('S10/そらをとぶ','逆仰伏').short,/しっぱい/);
+  assert.match(line('T01f/いやがらせベノム','立左右').short,/相手.*エネ不足.*50/);
+  assert.match(line('T02b/じゃれつく','').short,/相手.*−1/);
+  assert.match(line('T02c/ジュエルフラッシュ','立仰左右').full,/2個.*ふり直させる/);
+  assert.match(line('T02d/タイラントシールド','立仰伏').full,/40以下.*0/);
+  assert.equal(facts.get('T01b/そらをとぶ').label,'基本 20');
+  assert.equal(facts.get('T01b/ウイングラッシュ').label,'基本 10');
+  assert.equal(facts.get('S04/エレキラッシュ').weak,false);
+});

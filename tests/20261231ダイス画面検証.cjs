@@ -57,7 +57,7 @@ async function run(){
       await checkWidth(p,what);
       if(output)await p.screenshot({path:path.join(output,'20261231'+what+'.png'),fullPage});
     };
-    async function home(p,save,primary=false) {
+    async function home(p,save) {
       await p.goto(url);
       assert.equal(await p.locator('.game-card').count(),20);
       await p.locator('[data-category="board"]').tap();
@@ -71,58 +71,15 @@ async function run(){
       await button(p,'start').waitFor();
       assert.equal(decodeURIComponent(p.url()),url+target);
       assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('original-games:recent'))[0]),'dicebook');
-      assert.equal(await p.locator('.pages [aria-pressed=true]').textContent(),'ワザバトル');
-      if(!primary)await tap(p,'page','direction');
+      assert.equal(await p.locator('.headline h2').textContent(),'ワザバトル！');
+      assert.equal(await p.locator('[data-key="direction"], [data-key="digital"],.pages').count(),0);
+      assert.doesNotMatch(await p.locator('body').innerText(),/出目パズル|簡易版/);
+      assert.equal(await p.locator('.pilot').count(),2);
     }
-    async function digital(name,width,height,kind,first,seed) {
-      const p=await page(width,height,seed);
-      await home(p,name==='PC');
-      if(kind==='pair')await tap(p,'mode','pair');
-      if(first!==null)await tap(p,'first',first);
-      await snap(p,name+'準備');
-      await tap(p,'start');
-      let turns=0;
-      while(turns<120) {
-        await p.locator('[data-act=playroll], [data-act=playagain]').first().waitFor();
-        if(await button(p,'playagain').count())break;
-        await tap(p,'playroll');
-        if(await button(p,'playauto').count()) {
-          if(turns===0) {
-            const pickable=p.locator('[data-act=playpick]:enabled').first();
-            await pickable.tap();
-            assert.equal(await p.locator('[data-act=playpick][aria-pressed=true]').count(),1);
-          }
-          await tap(p,'playauto');
-        }
-        if(turns===0)await snap(p,name+'出目');
-        if(turns===2)await snap(p,name+'対戦');
-        await tap(p,'playcommit');
-        if(kind==='cpu'&&turns===0&&await p.locator('.robot').count()){
-          await p.locator('.play .side1.current .spread .pip').first().waitFor();
-          await snap(p,name+'自動選択');
-        }
-        turns++;
-      }
-      const end=await p.locator('.done h2').textContent();
-      assert.match(end,/勝ち/);
-      const hp=(await p.locator('.hp strong').allTextContents()).map(Number);
-      assert.ok(hp.includes(0)&&Math.max(...hp)>0);
-      const n=await p.locator('.event').count();
-      assert.ok(n>=2&&n<=120);
-      console.log(name,end,n+'手',hp);
-      await snap(p,name+'結果');
-      await tap(p,'playagain');
-      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['120','120']);
-      assert.equal(await p.locator('.event').count(),0);
-      await tap(p,'playexit');await tap(p,'confirm');
-      await button(p,'start').waitFor();
-      await p.close();
-    }
-
     async function compareResult(name,width,height) {
       const p=await page(width,height);
       await home(p,false);
-      await tap(p,'page','digital');
+      await tap(p,'help');await tap(p,'page','physical');
       await tap(p,'math','0');
       assert.match(await p.locator('[data-input=mathmove] option:checked').textContent(),/かじる/);
       assert.match(await p.locator('[data-input=mathmove] option:disabled').textContent(),/エレキラッシュ/);
@@ -143,7 +100,6 @@ async function run(){
       await p.locator('[data-input=mathmove]').selectOption('3');
       assert.equal(await p.locator('[data-act=mathface][aria-pressed=true]').count(),0);
       await tap(p,'close');
-      await tap(p,'page','physical');
       await tap(p,'first','0');
       await tap(p,'start');
       await p.locator('[data-act=entry]').filter({hasText:'かじる'}).tap();
@@ -168,7 +124,7 @@ async function run(){
       await p.close();
     }
 
-    async function soundRound(name,kind,quick=false,primary=false) {
+    async function soundRound(name,kind) {
       const p=await page(kind==='cpu'?1280:390,kind==='cpu'?850:844,kind==='cpu'?9:37);
       await p.addInitScript(()=>{
         // 実際にマスター出力へつながる枝を並列で監視。音声データは送信しない。
@@ -208,9 +164,8 @@ async function run(){
         };
       });
       const levels=()=>p.evaluate(()=>window.probe());
-      await home(p,false,primary);
-      if(primary)await p.emulateMedia({reducedMotion:'reduce'});
-      if(quick)await tap(p,'page','digital');
+      await home(p,false);
+      await p.emulateMedia({reducedMotion:'reduce'});
       if(kind==='pair')await tap(p,'mode','pair');
       await tap(p,'first',0);
       assert.equal((await levels()).contexts,0);
@@ -219,17 +174,11 @@ async function run(){
       await tap(p,'volumeOn','yes');
       await p.locator('#loudness').focus();await p.keyboard.press('ArrowLeft');
       assert.equal(await p.locator('.volumecontrol output').textContent(),'39%');
-      if(!quick)await snap(p,name+'音量',false);
+      await snap(p,name+'音量',false);
       await tap(p,'close');await tap(p,'start');
       await p.waitForFunction(()=>window.probe().rms>.002);
       const initial=await levels();
       assert.equal(initial.loops,1);
-      if(!quick&&!primary){
-        assert.equal(await p.locator('.stone').count(),2);
-        await tap(p,'playdice','0');
-        assert.equal(await button(p,'playdice','0').getAttribute('aria-pressed'),'true');
-        await snap(p,name+'先攻',false);
-      }
       await tap(p,'sound');
       await p.locator('[data-input=bgm]').uncheck();
       assert.equal((await levels()).loops,0);
@@ -249,15 +198,8 @@ async function run(){
       await p.waitForFunction(()=>window.probe().rms===0&&window.probe().loops===0);
       await p.keyboard.press('End');await p.waitForFunction(()=>window.probe().rms>.007);
       await tap(p,'close');
-      if(primary)await battleFinish(p);
-      else for(let n=0;n<120;n++){
-        await p.locator('[data-act=playroll], [data-act=playagain]').first().waitFor();
-        if(await button(p,'playagain').count())break;
-        await tap(p,'playroll');
-        if(await button(p,'playauto').count())await tap(p,'playauto');
-        await tap(p,'playcommit');
-      }
-      const end=await p.locator(primary?'.victory':'.done h2').textContent();
+      await battleFinish(p);
+      const end=await p.locator('.victory').textContent();
       assert.match(end,/勝ち|かち/);
       await p.waitForFunction(()=>window.probe().end===1&&window.probe().rms>.001);
       await p.waitForTimeout(470);
@@ -266,197 +208,79 @@ async function run(){
       assert.equal(stats.loops,0);assert.equal(stats.peaks,1);
       assert.equal(stats.contexts,1);assert.ok(stats.rolls&&stats.hits);
       await p.waitForFunction(()=>window.probe().rms===0);
-      await tap(p,primary?'duelagain':'playagain');assert.equal((await levels()).loops,1);
-      await tap(p,primary?'duelexit':'playexit');await tap(p,'confirm');
+      await tap(p,'duelagain');assert.equal((await levels()).loops,1);
+      await tap(p,'duelexit');await tap(p,'confirm');
       await p.waitForFunction(()=>window.probe().rms===0&&window.probe().loops===0);
       assert.equal((await levels()).peaks,1);
       console.log(name,end,'BGM出力実効値',initial.rms.toFixed(4),'単一ループ・効果音・勝敗・復帰・停止 OK');
       await p.close();
     }
-
-    async function manualRound(prefix) {
-      const p=await page(1024,768);
-      await home(p,false);
-      await tap(p,'mode','pair');await tap(p,'first','0');
-      await p.locator('[data-input=product]').nth(1).selectOption('S03');
-      await p.locator('[data-input=byHand]').check();
-      await tap(p,'start');
-      await tap(p,'playdice',2);
-      const input=async(f,pose)=>{
-        assert.ok(await button(p,'playroll').isDisabled());
-        for(const [j,face] of f.entries())await tap(p,'playface',j+'.'+face);
-        assert.ok(await button(p,'playroll').isDisabled());
-        await tap(p,'playpose',pose);await tap(p,'playroll');
-      };
-      const move=name=>p.locator('[data-act=playpick]').filter({hasText:name});
-      await input(['鋼','雷'],0);
-      await move('かじる').tap();await move('アイアンテール').tap();
-      assert.match(await p.locator('.commit').textContent(),/80ダメージ/);
-      await snap(p,prefix+'弱点と追加効果');
-      await tap(p,'playcommit');
-      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['120','40']);
-      await input(['水','草','雷'],0);
-      await move('みずでっぽう').tap();
-      assert.match(await p.locator('.commit').textContent(),/軽減−10/);
-      await tap(p,'playcommit');
-      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['100','40']);
-      await input(['雷鋼','雷雷','雷'],4);
-      assert.ok(await move('かじる').isDisabled()&&await move('アイアンテール').isDisabled());
-      assert.equal(await p.locator('.locked').count(),2);
-      await move('10まんボルト').tap();
-      await snap(p,prefix+'前の番と向き');
-      await tap(p,'playcommit');
-      assert.match(await p.locator('.done h2').textContent(),/1P の勝ち/);
-      await tap(p,'playagain');
-      assert.equal(await p.locator('.locked').count(),0);
-      assert.equal(await p.locator('.manualrow').count(),2);
-      await p.close();
-      console.log('2人戦・手入力 先攻2個→弱点追加と防御→軽減→2枚休み→決着・再戦 OK');
+    async function seeOutcome(p,prefix='') {
+      let count=0;
+      for(;;) {
+        const step=p.locator('.answer,[data-act=duelextra]').first();
+        await step.waitFor({timeout:10000});
+        if(await p.locator('.answer').count())return;
+        if(++count>64)throw Error('連続上限');
+        if(prefix&&count===1)await snap(p,prefix+'追加待ち');
+        await tap(p,'duelextra');
+      }
     }
-
-    async function specials(prefix,kind) {
-      const cpu=kind==='cpu',p=await page(cpu?1024:390,cpu?768:844,801);
-      await home(p,false);
-      await tap(p,'mode',kind);
-      await tap(p,'first',cpu?0:1);
-      await tap(p,'special');
-      assert.equal(await p.locator('[data-act=sampleteam]').count(),7);
-      if(cpu)await snap(p,prefix+'特殊ワザ一覧',false);
-      await tap(p,'sampleteam',0);
-      assert.match(await p.locator('.prep').first().textContent(),/エレキラッシュ/);
-      assert.match(await p.locator('.prep').last().textContent(),/ジュエルフラッシュ/);
-      await tap(p,'start');
-      // 実物は使わず、対象指定待ちを含めてCPU戦と2人戦を通す。
-      let turns=0;
-      while(turns<120){
-        await p.locator('[data-act=playroll], [data-act=playagain], .redirect').first().waitFor();
-        if(await button(p,'playagain').count())break;
-        if(!await p.locator('.redirect').count())await tap(p,'playroll');
-        if(await p.locator('.redirect').count()) {
-          for(let j=0;await button(p,'playredirect').isDisabled()&&j<3;j++)await tap(p,'playtarget',j);
-          await tap(p,'playredirect');
-          if(!await button(p,'playcommit').count())continue;
-        }
-        if(await button(p,'playauto').count())await tap(p,'playauto');
-        await tap(p,'playcommit');
-        turns++;
-      }
-      const end=await p.locator('.done h2').textContent();
-      assert.match(end,/勝ち/);
-      assert.ok((await p.locator('.hp strong').allTextContents()).includes('0'));
-      console.log(prefix,kind,'特殊ワザ・画面抽選',end,await p.locator('.event').count(),'手');
-      await tap(p,'playagain');
-      assert.equal(await p.locator('.event,.redirect,.locked').count(),0);
-      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['120','120']);
-      await tap(p,'playexit');await tap(p,'confirm');
-      // 人が振った最初の出目を指定し、追加の出目だけは画面で抽選する。
-      const input=async(face,n,pose)=>{
-        for(let i=0;i<n;i++)await tap(p,'playface',i+'.'+face);
-        await tap(p,'playpose',pose);await tap(p,'playroll');
-      };
-      const move=name=>p.locator('[data-act=playpick]').filter({hasText:name});
-      const commit=async name=>{await move(name).tap();await tap(p,'playcommit')};
-      if(cpu)await p.locator('[data-input=product]').first().selectOption('T02c');
-      await p.locator('[data-input=byHand]').check();
-      await tap(p,'start');
-      await input('悪悪',2,0);
-      await commit(cpu?'ほりかえす':'ジュエルフラッシュ');
-      if(!cpu)await input('雷雷',3,0);
-      await p.locator('.redirect').waitFor();
-      assert.match(await p.locator('.redirect').textContent(),cpu?/1P が選ぶ/:/2P が選ぶ/);
-      assert.equal(await button(p,'playcommit').count(),0);
-      await tap(p,'playtarget',0);
-      if(!cpu) {
-        assert.ok(await button(p,'playredirect').isDisabled());
-        await tap(p,'playtarget',1);
-      }
-      await snap(p,prefix+(cpu?'CPUの出目を指定':'2人で振り直し'));
-      await tap(p,'playredirect');
-      assert.match(await p.locator('.current .resolve').textContent(),/相手の指定で振り直し/);
-      if(!cpu) {
-        await move('エレキラッシュ').tap();
-        assert.match(await p.locator('.commit').textContent(),/連続判定/);
-        await tap(p,'playcommit');
-        assert.match(await p.locator('.recent').textContent(),/回命中/);
-        await snap(p,prefix+'連続攻撃');
-      } else await button(p,'playroll').waitFor();
-      assert.match(await p.locator('.recent').textContent(),/相手の指定で振り直し/);
-      if(!cpu){
-        await tap(p,'playexit');
-        if(await button(p,'confirm').count())await tap(p,'confirm');
-        await tap(p,'first',0);
-        await tap(p,'special');await tap(p,'sampleteam',2);await tap(p,'start');
-        await input('炎炎',2,0);await commit('ヒートアップ');
-        await input('草草',3,0);await move('くさむすび').tap();
-        await p.locator('#lockcard').selectOption('1');
-        await tap(p,'playcommit');
-        assert.equal(await p.locator('.manualrow').count(),5);
-        assert.match(await move('ひのこ').textContent(),/封じ/);
-        await tap(p,'playdice',0);
-        await input('炎炎',5,0);
-        await snap(p,prefix+'5個とワザ封じ');
-        await tap(p,'playexit');await tap(p,'confirm');
-        await tap(p,'special');await tap(p,'sampleteam',3);await tap(p,'start');
-        await input('空空',2,0);await commit('チャンスタックル');
-        await input('空空',3,0);await commit('ふわふわひこう');
-        await input('空空',3,4);
-        assert.match(await button(p,'playretry').textContent(),/2回/);
-        await tap(p,'playretry');await tap(p,'playretry');
-        assert.equal(await button(p,'playretry').count(),0);
-        await move('ひらてうち').tap();
-        assert.match(await p.locator('.commit').textContent(),/0ダメージ/);
-        await tap(p,'playcommit');
-        await tap(p,'playexit');await tap(p,'confirm');
-        await tap(p,'special');await tap(p,'sampleteam',4);await tap(p,'start');
-        await tap(p,'playdice',0);
-        await input('水水',2,0);
-        await move('へんげぎり').tap();
-        await tap(p,'playchip',0);
-        await p.locator('[data-input=changechip][data-key="2"]').selectOption('水');
-        await p.locator('[data-input=changechip][data-key="5"]').selectOption('水水');
-        await snap(p,prefix+'チップ交換');
-        await tap(p,'playcommit');
-        assert.match(await p.locator('.recent').textContent(),/1番のチップ交換.*超→水.*水超→水水/);
-        await tap(p,'playexit');await tap(p,'confirm');
-        await tap(p,'special');await tap(p,'sampleteam',5);await tap(p,'start');
-        await input('悪悪',2,0);await move('そそのかす').tap();
-        await p.locator('#lockcard').selectOption('0');
-        await tap(p,'playcommit');
-        await input('超超',3,0);
-        assert.equal(await p.locator('[data-act=playpick]:enabled').count(),1);
-        await commit('リフレクション');
-        assert.match(await p.locator('.recent').textContent(),/反射.*そそのかす.*20×2/);
-        assert.deepEqual(await p.locator('.hp strong').allTextContents(),['60','80']);
-        await snap(p,prefix+'ワザ指定と反射');
-        await tap(p,'playexit');await tap(p,'confirm');
-        await tap(p,'special');await tap(p,'sampleteam',6);await tap(p,'start');
-        await p.locator('[data-input=aim]').selectOption('1');
-        await input('草草',2,0);
-        assert.match(await p.locator('.commit').textContent(),/エネ不足/);
-        await tap(p,'playcommit');
-        await input('悪悪',3,0);await commit('いやがらせベノム');
-        assert.match(await p.locator('.recent').textContent(),/70ダメージ/);
-        await p.locator('[data-input=aim]').selectOption('0');
-        await input('草草',3,0);await commit('ぎゃくじょうスイング');
-        assert.match(await p.locator('.recent').textContent(),/50ダメージ/);
-        await snap(p,prefix+'エネ不足の次の番');
-        await tap(p,'playexit');await tap(p,'confirm');
-        await tap(p,'special');await tap(p,'restoreteam');
-        assert.doesNotMatch(await p.locator('.prep').first().textContent(),/エレキラッシュ/);
-      }
-      await p.close();
-      console.log(prefix,kind,'対象指定・再戦・効果の履歴 OK');
+    async function rackData(p) {
+      const faces=await p.locator('.dock .six').evaluateAll(sets=>sets.map(el=>[...el.querySelectorAll('.sixicons .pip')].map(x=>x.dataset.face)));
+      assert.deepEqual(faces.map(d=>d.length),[6,6,6]);
+      return faces;
     }
-
+    async function prepareCards(prefix,kind) {
+      const p=await page(390,844,12);
+      await p.emulateMedia({reducedMotion:'reduce'});
+      await home(p,false);await tap(p,'mode',kind);await tap(p,'first',0);
+      const names=()=>p.locator('.lineup .grow b').allTextContents();
+      const hand=()=>p.locator('.matchview .power .grow b').allTextContents();
+      const picks=[];
+      for(const seat of [0,1]){
+        await tap(p,'seat',seat);
+        const original=await names();
+        assert.equal(original.length,4);assert.equal(new Set(original).size,4);
+        assert.match(await p.locator('.packtip').textContent(),/おすすめ 4枚/);
+        await tap(p,'handinfo');await p.locator('.peek .effects').waitFor();await tap(p,'close');
+        await tap(p,'changeone');
+        assert.equal(await p.locator('.allmoves [data-act=swaphand]:disabled').count(),4);
+        assert.equal(await p.locator('.allmoves .power').count(),7);
+        await snap(p,prefix+seat+'候補',false);
+        await tap(p,'candidateinfo');await p.locator('.peek').waitFor();
+        await snap(p,prefix+seat+'候補の効果',false);
+        await p.locator('dialog[open] [data-act=swaphand]').first().tap();
+        const newer=await names();assert.equal(new Set(newer).size,4);
+        assert.notEqual(original[0],newer[0]);assert.deepEqual(original.slice(1),newer.slice(1));
+        await tap(p,'restoreRec');assert.deepEqual(await names(),original);
+        await tap(p,'changeone');await p.locator('dialog[open] [data-act=swaphand]:enabled').first().tap();
+        picks.push(await names());assert.deepEqual(picks[seat],newer);
+      }
+      const teamB=await rackData(p);
+      await tap(p,'seat',0);const teamA=await rackData(p);
+      await tap(p,'start');assert.deepEqual(await hand(),picks[0]);
+      assert.deepEqual(await rackData(p),teamA);
+      await tap(p,'duelrack');assert.deepEqual(await rackData(p),teamB);
+      await tap(p,'duelrack');assert.deepEqual(await rackData(p),teamA);
+      await tap(p,'duelmove',1);await tap(p,'duelroll');await seeOutcome(p);
+      await tap(p,'duelnext');
+      if(kind==='pair')assert.deepEqual(await hand(),picks[1]);
+      else {const text=await p.locator(".lockedin").textContent();assert.ok(picks[1].some(n=>text.includes(n)))}
+      await tap(p,'teamsheet');
+      const cards=await p.locator('dialog[open] .move-summary b').allTextContents();
+      assert.deepEqual(cards,picks.flat());
+      await p.close();console.log(prefix,'準備・両側4枚・交換・おすすめ復帰・対戦反映 OK');
+    }
     async function battleFinish(p) {
       for(let i=0;i<360;i++){
-        const handle=p.locator('[data-act=duelauto], [data-act=duelagain], [data-act=duelnext], [data-act=duelredirect], [data-act=duelapply], [data-act=duelhold], [data-act=duelroll]:enabled').first();
+        const handle=p.locator('[data-act=duelauto], [data-act=duelextra], [data-act=duelcpu], [data-act=duelagain], [data-act=duelnext], [data-act=duelredirect], [data-act=duelapply], [data-act=duelhold], [data-act=duelroll]:enabled').first();
         await handle.waitFor({timeout:17000});
         const action=await handle.getAttribute('data-act');
         if(action==='duelagain')break;
         if(action==='duelauto'){
           await tap(p,'duelauto');
-          assert.equal(await button(p,'duelmove').count(),0);
+          assert.equal(await p.locator('[data-act=duelmove]').count(),4);
           await tap(p,'duelroll');
           assert.equal(await button(p,'duelroll').count(),0);
         }else if(action==='duelredirect'){
@@ -468,7 +292,7 @@ async function run(){
     }
     async function mainRound(name,width,height,kind,seed,special=false) {
       const p=await page(width,height,seed);
-      await home(p,false,true);
+      await home(p,name==='PCバトル');
       await tap(p,'mode',kind);await tap(p,'first',0);
       if(special){await tap(p,'special');await tap(p,'sampleteam',0)}
       else await p.locator('[data-input=product]').nth(1).selectOption('S03');
@@ -477,11 +301,29 @@ async function run(){
       await snap(p,name+'ステージ');
       await tap(p,'start');
       await snap(p,name+'技選択');
-      assert.equal(await button(p,'duelroll').count(),0);
+      const rack=await rackData(p);
+      const used=await p.locator('.rack .six[data-uses="1"]').evaluateAll(ds=>ds.map(x=>Number(x.dataset.die)));
+      assert.equal(used.length,2);assert.equal(await p.locator('.six.omitted[data-uses="0"]').count(),1);
+      assert.ok(await button(p,'duelroll').isDisabled());
+      assert.equal(await p.locator('[data-act=duelmove] .effects').count(),4);
+      assert.equal(await p.locator('[data-act=duelmove] .cost svg').count()>=4,true);
+      assert.ok(await p.locator('[data-act=duelmove] .headingicon').count()>0);
+      assert.equal(await p.locator('.pip').evaluateAll(nodes=>nodes.every(n=>n.textContent===''&&n.querySelector('svg path')&&n.getAttribute('aria-label'))),true);
+      await tap(p,'duelmove',1);
+      assert.equal(await button(p,'duelmove',1).getAttribute('aria-pressed'),'true');
+      assert.ok(await button(p,'duelroll').isEnabled());
+      await tap(p,'duelinfo',0);await p.locator('.peek').waitFor();await snap(p,name+'効果',false);await tap(p,'close');
+      assert.equal(await button(p,'duelmove',1).getAttribute('aria-pressed'),'true');
+      await tap(p,'duelauto');await tap(p,'duelmove',1);await tap(p,'duelmove',0);
+      assert.equal(await button(p,'duelmove',0).getAttribute('aria-pressed'),'true');
+      assert.equal(await button(p,'duelmove',1).getAttribute('aria-pressed'),'false');
       assert.equal(await p.locator('[data-act=duelmove]').count(),4);
-      await tap(p,'duelmove',0);await snap(p,name+'技宣言');
-      assert.match(await p.locator('.lockedin').textContent(),special?/エレキラッシュ/:/かじる/);
-      assert.equal(await button(p,'duelmove').count(),0);
+      assert.equal(await p.locator('#throwfield').count(),0);
+      assert.equal(await p.locator('.event').count(),0);
+      await snap(p,name+'選び直し');
+      const rect=await button(p,'duelroll').boundingBox();
+      assert.ok(rect.y+rect.height<=height+1,name+' 振るボタン '+JSON.stringify(rect));
+      assert.equal(await p.locator('.power[aria-pressed=true] .grow b').textContent(),special?'エレキラッシュ':'かじる');
       // 同じボタンを続けて押しても、同じ番に2回振らない。
       await button(p,'duelroll').evaluate(b=>{
         b.click();b.click();
@@ -494,13 +336,29 @@ async function run(){
       await p.waitForFunction(()=>window.faceProof?.length===2);
       const data=await p.evaluate(()=>window.faceProof);
       assert.equal(data[0],data[1]);assert.equal(data[0].split(',').length,3);
-      await p.locator('[data-phase=result]').waitFor();
+      await seeOutcome(p,name);
+      await p.waitForTimeout(1900);
       assert.equal(await p.locator('.event').count(),1);
+      assert.equal((await p.locator('.impact strong').textContent()).trim().split('　').at(-1),special?'エレキラッシュ':'かじる');
+      const shown=await p.locator('.answer .receipt .facebar .pip').evaluateAll(els=>els.map(x=>x.dataset.face));
+      assert.deepEqual(shown,data[0].split(',').slice(0,-1));
+      assert.ok(shown.every((v,k)=>rack[used[k]].includes(v)));
+      const pos='立逆仰伏左右'.indexOf(data[0].split(',').at(-1));
+      assert.equal(await p.locator('.answer .receipt .facebar .headingicon').getAttribute('aria-label'),['たつ','さかさ','あおむけ','うつぶせ','ひだり','みぎ'][pos]);
       await snap(p,name+'判定');
+      await tap(p,'duelnext');
       if(kind==='cpu'){
+        await p.waitForTimeout(1700);
         await p.locator('[data-phase=locked] .robot').waitFor();
         assert.equal(await button(p,'duelroll').count(),0);
+        assert.equal(await p.locator('.lockedin .effects').count(),1);
+        const declared=await p.locator('.lockedin h2').evaluate(n=>n.firstChild.textContent.trim());
         await snap(p,name+'CPU宣言');
+        await tap(p,'duelcpu');await seeOutcome(p);
+        await p.waitForTimeout(1800);
+        assert.equal(await p.locator('.event').count(),2);
+        assert.ok((await p.locator('.impact strong').textContent()).includes(declared));
+        await snap(p,name+'CPU結果');
       }
       await p.emulateMedia({reducedMotion:'reduce'});
       await battleFinish(p);
@@ -522,25 +380,28 @@ async function run(){
     }
     async function mainManual(prefix) {
       const p=await page(390,844,13);
-      await home(p,false,true);await tap(p,'mode','pair');await tap(p,'first',0);
+      await home(p,false);await tap(p,'mode','pair');await tap(p,'first',0);
       await p.locator('[data-input=product]').nth(1).selectOption('S03');
       await p.locator('[data-input=byHand]').check();await tap(p,'start');
       const move=name=>p.locator('[data-act=duelmove]').filter({hasText:name});
       const input=async(faces,pose)=>{
+        if(await p.locator('[data-phase=choose]').count())await tap(p,'duelroll');
         assert.ok(await button(p,'duelroll').isDisabled());
         for(const [i,face] of faces.entries())await tap(p,'duelface',i+'.'+face);
         await tap(p,'duelpose',pose);await tap(p,'duelroll');
       };
-      const result=()=>p.locator('[data-phase=result]').waitFor();
+      const result=()=>seeOutcome(p,prefix);
+      const next=async()=>{await result();await tap(p,'duelnext')};
       await move('10まんボルト').tap();await tap(p,'dueldie',2);
       await input(['鋼','水'],0);await result();
       assert.deepEqual(await p.locator('.health').allTextContents(),['120','120']);
       assert.match(await p.locator('.impact').textContent(),/エネがたりない/);
       assert.equal(await button(p,'duelmove').count(),0);
       await snap(p,prefix+'不発');
-      await move('みずでっぽう').tap();await input(['水','草','雷'],0);await result();
+      await next();await move('みずでっぽう').tap();await input(['水','草','雷'],0);await result();
       assert.deepEqual(await p.locator('.health').allTextContents(),['90','120']);
-      await move('10まんボルト').waitFor();assert.ok(await move('10まんボルト').isDisabled());
+      await next();await move('10まんボルト').waitFor();assert.ok(await move('10まんボルト').isDisabled());
+      assert.match(await move('10まんボルト').textContent(),/前の番に使った/);
       await move('かじる').tap();await input(['鋼','雷','雷'],0);await result();
       assert.deepEqual(await p.locator('.health').allTextContents(),['90','60']);
       await snap(p,prefix+'弱点成功');
@@ -552,7 +413,7 @@ async function run(){
       const reset=async()=>{await tap(p,'duelexit');if(await button(p,'confirm').count())await tap(p,'confirm')};
       await load(0,1);
       await move('ジュエルフラッシュ').tap();await input(['悪悪','悪悪'],0);
-      await move('エレキラッシュ').tap();await input(['雷雷','雷雷','雷雷'],0);
+      await next();await move('エレキラッシュ').tap();await input(['雷雷','雷雷','雷雷'],0);
       await tap(p,'dueltarget',0);assert.ok(await button(p,'duelredirect').isDisabled());
       await tap(p,'dueltarget',1);await snap(p,prefix+'相手の出目');await tap(p,'duelredirect');await result();
       await p.locator('.event').first().waitFor({state:'attached'});
@@ -561,26 +422,56 @@ async function run(){
       await load(4);await move('へんげぎり').tap();await tap(p,'dueldie',0);await input(['水水','水水'],0);
       await tap(p,'duelchip',0);await p.locator('[data-input=changechip][data-key="2"]').selectOption('水');
       await tap(p,'duelapply');await result();
-      assert.match(await p.locator('.event').first().textContent(),/超→水/);await reset();
+      assert.match(await p.locator('.event').first().textContent(),/1番のチップ交換/);
+      assert.equal((await rackData(p))[0][2],'水');await snap(p,prefix+'チップ交換後');
+      assert.deepEqual(await p.locator('.event').first().locator('small .pip').evaluateAll(xs=>xs.map(x=>x.dataset.face)),['超','水']);await reset();
       await load(5);await move('そそのかす').tap();await input(['悪悪','悪悪'],0);
       await p.locator('#lockcard').selectOption('0');await tap(p,'duelapply');
-      await p.locator('[data-phase=locked]').waitFor();
+      await next();await p.locator('[data-phase=locked]').waitFor();
       assert.match(await p.locator('.lockedin').textContent(),/リフレクション/);
       await input(['超超','超超','超超'],0);await result();
       assert.deepEqual(await p.locator('.health').allTextContents(),['60','80']);
       await reset();
       await load(3);await move('チャンスタックル').tap();await input(['空空','空空'],0);
-      await move('ふわふわひこう').tap();await input(['空空','空空','空空'],0);
-      await move('ひらてうち').tap();await input(['空空','空空','空空'],4);
+      await next();await move('ふわふわひこう').tap();await input(['空空','空空','空空'],0);
+      await next();await move('ひらてうち').tap();await input(['空空','空空','空空'],4);
       await tap(p,'duelretry');await tap(p,'duelretry');await result();
       assert.match(await p.locator('.event').first().textContent(),/向きの振り直し/);
+      await reset();await load(2);
+      await move('ヒートアップ').tap();await input(['炎炎','炎炎'],0);
+      await next();await move('くさむすび').tap();await input(['草草','草草','草草'],0);
+      await p.locator('#lockcard').selectOption('1');await tap(p,'duelapply');
+      await result();
+      assert.match(await p.locator('.side0 .tags').first().innerText(),/ふうじ/);
+      await tap(p,'duelstatus',0);await p.locator('dialog[open] .reader').waitFor();
+      assert.match(await p.locator('dialog[open]').textContent(),/ひのこ/);
+      await snap(p,prefix+'効果の期限',false);await tap(p,'close');
+      await next();await move('ひのこ').waitFor();
+      assert.ok(await move('ひのこ').isDisabled());
+      assert.match(await move('ひのこ').textContent(),/相手にふうじられた/);
+      assert.match(await move('ヒートアップ').textContent(),/前の番に使った/);
+      await snap(p,prefix+'休みと封じ');
+      const counts=await p.locator('.rack .six').evaluateAll(ds=>ds.map(d=>Number(d.dataset.uses)));
+      assert.equal(counts.reduce((a,b)=>a+b),5);
+      assert.equal(await p.locator('.six.repeated').count(),counts.filter(c=>c>1).length);
+      await tap(p,'duelauto');await tap(p,'duelroll');
+      assert.equal(await p.locator('.manualrow').count(),5);
+      await reset();await tap(p,'mode','cpu');
+      await tap(p,'special');await tap(p,'sampleteam',0);
+      await p.locator('[data-input=product]').first().selectOption('T02c');
+      await tap(p,'first',0);await tap(p,'start');
+      await move('ほりかえす').tap();await input(['悪悪','悪悪'],0);
+      await next();await tap(p,'duelcpu');await p.locator('.redirect').waitFor();
+      assert.match(await p.locator('.redirect').textContent(),/1P が選ぶ/);
+      await tap(p,'dueltarget',0);await tap(p,'duelredirect');await result();
+      assert.match(await p.locator('.event').first().textContent(),/振り直し/);
       await p.close();
-      console.log(prefix,'先に宣言・エネ不足・交代・使用済み・成功と弱点・相手の2個・連続・チップ・反射・方向の再抽選 OK');
+      console.log(prefix,'封印・個数増加・CPUの出目の指定・先に宣言・エネ不足・交代・使用済み・成功と弱点・相手の2個・連続・チップ・反射・方向の再抽選 OK');
     }
     async function physical() {
       const p=await page(820,1180);
       await home(p,false);
-      await tap(p,'page','physical');
+      await tap(p,'help');await tap(p,'page','physical');
       for(const kind of ['pair','cpu']) {
         await tap(p,'mode',kind);
         await tap(p,'first','0');await tap(p,'start');
@@ -612,7 +503,6 @@ async function run(){
     async function custom() {
       const p=await page(390,844);
       await p.goto(pathToFileURL(path.join(root,target)).href);
-      await tap(p,'page','digital');
       await tap(p,'edit',0);
       await p.locator('[data-act=pick][aria-pressed=true]').first().tap();
       assert.ok(await button(p,'save').isDisabled());
@@ -624,30 +514,31 @@ async function run(){
       await tap(p,'tab','stock');
       await p.locator('[data-input=promo]').check();
       await p.selectOption('#addition','S02');await tap(p,'plus');await tap(p,'minus','S02');
-      await tap(p,'tab','dice');await snap(p,'組みかえ',false);
+      await tap(p,'tab','dice');await tap(p,'slot','0.2');
+      await p.locator('[data-act=spare]:enabled').first().tap();
+      await snap(p,'組みかえ',false);
+      const changed=await p.locator('dialog[open] .faceRow:not(.hints)').evaluateAll(rows=>rows.map(el=>[...el.querySelectorAll('.pip')].map(x=>x.dataset.face)));
       await tap(p,'tab','sample');await tap(p,'sample');
       assert.equal(await p.locator('.tray .pip').count(),3);
       await tap(p,'trialtype','real');await tap(p,'used',2);
       for(const j of [0,1])await p.locator('.manualrow').nth(j).locator('button').first().tap();
       assert.doesNotMatch(await p.locator('.scroll').textContent(),/出目待ち/);
-      await tap(p,'save');
-      await tap(p,'mobile',1);
+      await tap(p,'save');assert.deepEqual(await rackData(p),changed);
       await p.locator('[data-input=product]').nth(1).selectOption('T01a');
       await tap(p,'edit',1);await tap(p,'tab','stock');await tap(p,'pack','A');await tap(p,'save');
-      assert.match(await p.locator('.prep.show .warning').textContent(),/3枚/);
-      await checkWidth(p,'実物専用のワザ');
       await p.locator('[data-input=product]').nth(1).selectOption('T02e');
       assert.equal(await p.locator('.prep.show .warning').count(),0);
       await tap(p,'edit',1);await tap(p,'tab','stock');await tap(p,'pack','AB');
       await p.selectOption('[data-input=base]','S02');await tap(p,'save');
       await tap(p,'first','0');await p.locator('[data-input=byHand]').check();
       await tap(p,'start');
-      assert.ok(await button(p,'playroll').isDisabled());
-      for(const j of [0,1,2]) await p.locator('.manualrow').nth(j).locator('button').first().tap();
-      await tap(p,'playroll');
-      if(await button(p,'playauto').count())await tap(p,'playauto');
-      await tap(p,'playcommit');
-      await tap(p,'playexit');await tap(p,'confirm');
+      await tap(p,'duelauto');await tap(p,'duelroll');
+      assert.ok(await button(p,'duelroll').isDisabled());
+      for(const j of [0,1])await p.locator('.manualrow').nth(j).locator('button').first().tap();
+      await tap(p,'duelpose',0);await tap(p,'duelroll');
+      await p.locator('[data-phase=result]').waitFor();
+      await tap(p,'duelexit');await tap(p,'confirm');
+      await tap(p,'help');
       await tap(p,'page','physical');await tap(p,'mobile',0);
       await p.locator('[data-input=product]').first().selectOption('E01');
       await tap(p,'edit',0);await tap(p,'stage',2);await tap(p,'tab','dice');
@@ -680,15 +571,12 @@ async function run(){
     await button(local,'start').waitFor();
     await local.close();
     console.log('file 直開き 20リンクと新しいイラスト OK');
-    await Promise.all([digital('PC',1280,850,'cpu',0,15),digital('iPad横',1024,768,'pair',1,20),
-      digital('スマホ縦',390,844,'cpu',null,5),digital('スマホ横',844,390,'pair',0,50),custom(),physical(),
-      compareResult('スマホ',390,844),compareResult('iPad',1024,768),manualRound('実物入力')]);
-    await Promise.all([soundRound('PC','cpu'),soundRound('スマホ','pair'),
-      soundRound('簡易PC','cpu',true),soundRound('簡易スマホ','pair',true)]);
-    await Promise.all([specials('実物入力','cpu'),specials('実物入力','pair')]);
+    await Promise.all([prepareCards('準備CPU','cpu'),prepareCards('準備ペア','pair')]);
+    await Promise.all([custom(),physical(),compareResult('スマホ',390,844),compareResult('iPad',1024,768)]);
     await Promise.all([mainRound('PCバトル',1280,850,'cpu',0),mainRound('iPadバトル',1024,768,'pair',45,true),
-      mainRound('スマホバトル',390,844,'cpu',37),mainRound('横バトル',844,390,'pair',56),mainManual('先行入力')]);
-    await Promise.all([soundRound('主対戦PC','cpu',false,true),soundRound('主対戦スマホ','pair',false,true)]);
+      mainRound('スマホバトル',390,844,'cpu',37),mainRound('横バトル',844,390,'pair',56),
+      mainRound('小画面',320,640,'pair',56),mainManual('先行入力')]);
+    await Promise.all([soundRound('主対戦PC','cpu'),soundRound('主対戦スマホ','pair')]);
     assert.deepEqual(errors,[]);
   }finally{
     server.close();await browser.close();
