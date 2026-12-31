@@ -44,6 +44,11 @@ test('ホーム・分類・検索対象・単体リンク',()=>{
   new Function('window',read('assets/games.js'))(w);
   const games=w.OriginalGames.games;
   assert.equal(games.length,20);
+  const card=games.find(t=>t.id==='dicebook');
+  assert.equal(card.title,'モンスターダイスバトル');
+  assert.equal(card.file,'20261231ダイス作戦ノート.html');
+  assert.ok(html.includes('<title>'+card.title+'</title>'));
+  assert.ok(card.tags.includes('プラコロ')&&card.description.includes('ふたり'));
   assert.equal(new Set(games.map(x=>x.id)).size,20);
   assert.equal(games.filter(g=>g.category==='board').length,6);
   const index=read('index.html');
@@ -854,7 +859,7 @@ function declared(id,name,pose,other='S05',edit=s=>s) {
   eachFace(p.dice,row=>{if(!f&&pay(cast.hands[0][0].cost,row))f=row});
   return duel.roll(cast,f,sequence(),pose);
 }
-test('ワザバトル全207件。先に1枚を固定し、全6方向で成立・不発・交代・休みを独立検査',()=>{
+test('モンスターダイスバトル全207件。先に1枚を固定し、全6方向で成立・不発・交代・休みを独立検査',()=>{
   let total=0,failed=0,validMoves=0;
   const rand=rng(138132);
   for(const k of [...bases,...boxes]) {
@@ -947,7 +952,7 @@ test('宣言後の連続、上限、強制振り直し、前のエネ不足、�
   const out=duel.skip({...plus.state,rest:[1,15]});
   assert.equal(out.state.ids.length,5);assert.equal(out.state.rest[1],0);
 });
-test('ワザバトルのCPUが出目を得る前に選択。全23セット総当たりと、全207件を含む組の両先攻',()=>{
+test('モンスターダイスバトルのCPUが出目を得る前に選択。全23セット総当たりと、全207件を含む組の両先攻',()=>{
   const samples=[];
   for(const k of [...bases,...boxes]) {
     const cfg=api.directionSetting(k.id);if(k.promo)cfg.promo=true;
@@ -987,7 +992,7 @@ test('ワザバトルのCPUが出目を得る前に選択。全23セット総当
   for(const a of oriented)for(const b of oriented)for(const i of [0,1])match(a,b,i);
   for(const [j,a] of samples.entries())for(const i of [0,1])match(a,samples[(j+29)%207],i);
   assert.equal(count,1472);assert.ok(failed>0);
-  console.log('ワザバトル',count,'試合',turns,'手 失敗',failed,'最長',max,'決着',won,'上限',cap);
+  console.log('モンスターダイスバトル',count,'試合',turns,'手 失敗',failed,'最長',max,'決着',won,'上限',cap);
 });
 
 test('ダイスの放物運動、壁・接触、出目の抽選と上面、停止、再抽選されないダイスの固定',()=>{
@@ -1036,7 +1041,7 @@ test('ダイスの放物運動、壁・接触、出目の抽選と上面、停�
 });
 
 test('絵記号は投擲と結果で共通。23セットの全カードが基本値と向き、付帯条件を表示できる',()=>{
-  assert.equal(html.match(/data:image\/webp;base64,/g).length,2);
+  assert.equal(html.match(/data:image\/webp;base64,/g).length,1);
   assert.ok(html.includes('stamp(ctx,path,50,50')&&html.includes('paintMark(ctx,value,dir)'));
   assert.doesNotMatch(html,/ctx\.fillText\(value|data-act="page" data-key="(?:digital|direction)"/);
   const facts=new Map();
@@ -1072,4 +1077,38 @@ test('絵記号は投擲と結果で共通。23セットの全カードが基本
   assert.equal(facts.get('T01b/そらをとぶ').label,'基本 20');
   assert.equal(facts.get('T01b/ウイングラッシュ').label,'基本 10');
   assert.equal(facts.get('S04/エレキラッシュ').weak,false);
+});
+
+test('23体を個別の輪郭で描き、各個体の表情を切り替える',()=>{
+  const portrait=new Function(html.slice(html.indexOf('  const cast='),html.indexOf('  function actor('))+';return portrait')();
+  assert.equal(portrait.length,23);
+  const forms=new Set();
+  portrait.forEach((svg,i)=>{
+    assert.match(svg,/^<svg class="pilot".*viewBox="0 0 200 200"/);
+    assert.ok(svg.includes('data-toy="'+i+'"'));
+    assert.doesNotMatch(svg,/base64|<image|<foreignObject|undefined|NaN/);
+    for(const key of ['eyesOpen','eyesGlad','eyesLow'])assert.equal(svg.split('class="'+key+'"').length-1,2);
+    forms.add([...svg.matchAll(/ d="([^"]+)"/g)].map(m=>m[1]).join(' '));
+  });
+  assert.equal(forms.size,23);
+});
+test('向き6面の読み方と順番、カードと着地面の絵・色・回転が一致',()=>{
+  const art=html.slice(html.indexOf('  const poseKey='),html.indexOf('  const partsOf='));
+  const paint=html.slice(html.indexOf('  function paintMark('),html.indexOf('  const title=k=>'));
+  const draws=[];
+  const {poseKey,posesShort,headingIcon,paintMark}=new Function('stamp',art+paint+';return {poseKey,posesShort,headingIcon,paintMark}')((_,path,x,y,size,color,angle)=>draws.push([path,color,angle]));
+  assert.equal(poseKey,'立逆仰伏左右');
+  assert.deepEqual(posesShort,['たつ','さかさ','あおむけ','うつぶせ','ひだり','みぎ']);
+  const forms=new Set();
+  for(const [i,key] of [...poseKey].entries()){
+    const svg=headingIcon(key);
+    assert.ok(svg.includes('aria-label="'+posesShort[i]+'"'));
+    draws.length=0;
+    paintMark(null,key,true);
+    const paths=[...svg.matchAll(/<path fill="([^"]+)" transform="rotate\((-?\d+) 12 12\)" d="([^"]+)"\/>/g)].map(([,c,n,d])=>[d,c,+n]);
+    assert.deepEqual(draws,paths);
+    assert.equal(draws.length>1,'仰伏'.includes(key));
+    forms.add(JSON.stringify(paths));
+  }
+  assert.equal(forms.size,6);
 });

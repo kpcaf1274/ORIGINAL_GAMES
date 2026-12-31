@@ -67,11 +67,16 @@ async function run(){
       await p.locator('[data-favorite="dicebook"]').tap();
       assert.equal(await p.locator('#favorite-count').textContent(),'1');
       if(save){await p.locator('#game-grid').scrollIntoViewIfNeeded();await snap(p,'ホーム検索',false)}
+      assert.equal(await p.locator('.game-title').textContent(),'モンスターダイスバトル');
+      assert.match(await p.locator('.card-description').textContent(),/ワザを選んでダイスをふろう/);
       await p.locator('.game-title').tap();
       await button(p,'start').waitFor();
       assert.equal(decodeURIComponent(p.url()),url+target);
       assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('original-games:recent'))[0]),'dicebook');
-      assert.equal(await p.locator('.headline h2').textContent(),'ワザバトル！');
+      assert.equal(await p.title(),'モンスターダイスバトル');
+      assert.equal(await p.locator('.brand h1').textContent(),'モンスターダイスバトル');
+      assert.equal(await p.locator('.headline h2').textContent(),'バトルのじゅんび');
+      assert.equal(await p.locator('.sky svg.pilot').count(),2);
       assert.equal(await p.locator('[data-key="direction"], [data-key="digital"],.pages').count(),0);
       assert.doesNotMatch(await p.locator('body').innerText(),/出目パズル|簡易版/);
       assert.equal(await p.locator('.pilot').count(),2);
@@ -367,7 +372,18 @@ async function run(){
       const turns=await p.locator('.event').count();
       assert.match(end,/かち/);assert.ok(hp.includes(0));assert.ok(turns>=2);
       console.log(name,end,turns,'手',hp,'上面一致',data[0]);
+      assert.equal(await p.locator('.sky .win').count(),1);
+      assert.equal(await p.locator('.sky .lose').count(),1);
+      assert.equal(await p.locator('.sky .cup').count(),1);
+      assert.equal(await p.locator('.sky .win .eyesGlad:visible').count(),2);
+      assert.equal(await p.locator('.sky .lose .eyesLow:visible').count(),2);
       await snap(p,name+'勝敗');
+      await tap(p,'duelreport');
+      assert.equal(await p.locator('.recap li').count(),turns);
+      assert.equal(await p.locator('.recapcards section').count(),2);
+      await snap(p,name+'ふりかえり',false);
+      await tap(p,'close');
+      assert.equal(await p.locator('.victory').textContent(),end);
       await tap(p,'duelagain');
       assert.deepEqual(await p.locator('.health').allTextContents(),['120','120']);
       assert.equal(await p.locator('.event').count(),0);
@@ -500,6 +516,94 @@ async function run(){
       }
       await p.close();
     }
+    async function facesAndFinish(prefix,width,height,allFaces=false) {
+      const p=await page(width,height);
+      await home(p,false);
+      await p.emulateMedia({reducedMotion:'reduce'});
+      await tap(p,'mode','pair');await tap(p,'first',0);
+      await p.locator('[data-input=product]').nth(1).selectOption('S03');
+      await p.locator('[data-input=byHand]').check();
+      const move=name=>p.locator('[data-act=duelmove]').filter({hasText:name});
+      const throwManual=async(pose,power=true)=>{
+        await tap(p,'duelroll');
+        const rows=p.locator('.manualrow');
+        for(let i=0,n=await rows.count();i<n;i++){
+          const faces=rows.nth(i).locator('button');
+          const opts=await faces.evaluateAll(bs=>bs.map(b=>b.dataset.key.split('.')[1]));
+          const index=power?opts.indexOf('雷雷'):-1;
+          await faces.nth(index<0?0:index).tap();
+        }
+        const name=['たつ','さかさ','あおむけ','うつぶせ','ひだり','みぎ'][pose];
+        const icon=button(p,'duelpose',pose).locator('svg');
+        assert.equal(await icon.getAttribute('aria-label'),name);
+        const expected=await icon.innerHTML();
+        await tap(p,'duelpose',pose);
+        await button(p,'duelroll').evaluate(btn=>{
+          btn.click();
+          const d=document.getElementById('throwfield');
+          window.seenTop=null;
+          new MutationObserver(()=>{if(d.dataset.showing)window.seenTop=[d.dataset.faces,d.dataset.showing,d.getAttribute('aria-label')]}).observe(d,{attributes:true});
+        });
+        await p.waitForFunction(()=>!!window.seenTop);
+        const [results,shown,aria]=await p.evaluate(()=>window.seenTop);
+        assert.equal(results,shown);
+        assert.equal(shown.split(',').at(-1),'立逆仰伏左右'[pose]);assert.ok(aria.endsWith(name));
+        if(pose===3&&power)await snap(p,prefix+'うつぶせ着地',false);
+        await seeOutcome(p);
+        const result=p.locator('.answer .receipt .facebar .headingicon');
+        assert.equal(await result.getAttribute('aria-label'),name);
+        assert.equal(await result.innerHTML(),expected);
+        if(pose===2||pose===3)await snap(p,prefix+name);
+      };
+      if(allFaces){
+        for(let i=0;i<6;i++){
+          await tap(p,'start');
+          if(i===0){
+            await tap(p,'duelinfo',0);
+            assert.match(await p.locator('.peek .effect').first().textContent(),/あおむけ/);
+            assert.equal(await p.locator('.poseguide .headingicon').count(),6);
+            await snap(p,prefix+'向きガイド',false);await tap(p,'close');
+          }
+          await move('かじる').tap();
+          if(i===3)await p.emulateMedia({reducedMotion:'no-preference'});
+          await throwManual(i);
+          if(i===3)await p.emulateMedia({reducedMotion:'reduce'});
+          assert.equal(Number(await p.locator('.health').last().textContent()),i===0||i===2?60:90);
+          await tap(p,'duelexit');await tap(p,'confirm');
+        }
+      }
+      await tap(p,'start');
+      await move('かじる').tap();await throwManual(0);await tap(p,'duelnext');
+      await move('みずでっぽう').tap();await throwManual(4,false);await tap(p,'duelnext');
+      await move('10まんボルト').tap();
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      await throwManual(0);
+      await p.locator('.victory').waitFor();
+      const replay=button(p,'duelagain');
+      assert.ok(await replay.isDisabled());
+      await replay.evaluate(b=>b.click());
+      assert.equal(await p.locator('.health').last().textContent(),'0');
+      assert.equal(await p.locator('.sky .rain i').count(),38);
+      assert.ok(await p.locator('.sky .win .actor').evaluate(el=>el.getAnimations().some(a=>a.animationName==='cheer')));
+      await p.waitForTimeout(500);await snap(p,prefix+'最後の一撃',false);
+      await p.waitForTimeout(960);await snap(p,prefix+'お祝い',false);
+      await p.waitForTimeout(2600);
+      assert.ok(await replay.isEnabled());
+      assert.equal(await p.locator('.victory').textContent(),'1P の かち！');
+      assert.equal(await p.locator('.aftergame button:enabled').count(),3);
+      assert.equal(await p.locator('.lose .hpline div').evaluate(n=>n.offsetWidth),0);
+      const bounds=await button(p,'duelhome').boundingBox();
+      assert.ok(bounds.y+bounds.height<=height+1,prefix+' ホーム '+JSON.stringify(bounds));
+      await snap(p,prefix+'決着',false);await tap(p,'duelreport');
+      assert.equal(await p.locator('.recap li').count(),3);
+      await snap(p,prefix+'けっか',false);await tap(p,'close');await tap(p,'duelhome');
+      assert.equal(await p.locator('.lobby').count(),1);
+      assert.equal(await p.locator('.aftergame,.rain,.cup,.event').count(),0);
+      await tap(p,'start');
+      assert.deepEqual(await p.locator('.health').allTextContents(),['120','120']);
+      await p.close();
+      console.log(prefix,allFaces?'6向きと表示・判定':'','決着・連打防止・HP0・紙吹雪・結果保持・振り返り・ホームからの再開 OK');
+    }
     async function custom() {
       const p=await page(390,844);
       await p.goto(pathToFileURL(path.join(root,target)).href);
@@ -576,6 +680,7 @@ async function run(){
     await Promise.all([mainRound('PCバトル',1280,850,'cpu',0),mainRound('iPadバトル',1024,768,'pair',45,true),
       mainRound('スマホバトル',390,844,'cpu',37),mainRound('横バトル',844,390,'pair',56),
       mainRound('小画面',320,640,'pair',56),mainManual('先行入力')]);
+    await Promise.all([facesAndFinish('スマホ演出',390,844,true),facesAndFinish('横演出',844,390),facesAndFinish('小画面演出',320,640),facesAndFinish('iPad演出',1024,768),facesAndFinish('PC演出',1280,850)]);
     await Promise.all([soundRound('主対戦PC','cpu'),soundRound('主対戦スマホ','pair')]);
     assert.deepEqual(errors,[]);
   }finally{
