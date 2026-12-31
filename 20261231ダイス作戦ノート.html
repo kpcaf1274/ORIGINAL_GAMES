@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f6ed">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>ダイス作戦ノート｜プラコロ用・非公式</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#23384b;--muted:#566979;--line:#d8dedc;--paper:#fffefa;--gold:#ffda61;--lift:0 4px 0 #23384b;--wash:#e7f7f3;--accent:#58d8c1;--deep:#116d65;--light:#f3f6f5}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:ui-rounded,"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;background:radial-gradient(#dedfd6 1px,transparent 1.3px) 0 0/21px 21px,#f8f6ed;line-height:1.5;letter-spacing:.015em;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer;touch-action:manipulation;min-height:44px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:750;border-radius:13px;border:1.5px solid var(--line);background:var(--paper);padding:8px 14px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+button svg{flex:none}
+button:not(:disabled):active{transform:translateY(2px);box-shadow:none}
+button:disabled{cursor:default;color:#657583;background:#f5f6f5}
+button:disabled:not(.checkmove){opacity:.72}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #245fc5;outline-offset:2px}
+select,.memo{max-width:100%;min-width:0;border:1.5px solid #a9b8ba;border-radius:12px;background:white;padding:8px 10px;font-size:16px}
+input[type=checkbox]{width:22px;height:22px;accent-color:#177b70;flex:none}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,b,strong{font-weight:800}
+h1{font-size:23px;letter-spacing:.025em}
+h2{font-size:clamp(22px,2.7vw,30px);line-height:1.35}
+h3{font-size:17px}
+p,small,.sub{color:var(--muted);font-weight:550}
+p{font-size:14px;line-height:1.75}
+small,.sub{font-size:13px}
+a{color:var(--deep);text-underline-offset:3px}
+#top,#app{max-width:1040px;width:calc(100% - 64px);margin:auto}
+#top,.brand,.intro,.paneltop,.identity,.summary-title,.startbar,.order,.cap,.foot,.manualrow,.addrow,.hintline,.turnline,.toolbar,.scorename,.hp,.check,.match,.advice{display:flex;align-items:center;gap:12px}
+#top,.intro,.startbar,.cap,.toolbar,.summary-title,.hintline,.addrow,.turnline{justify-content:space-between}
+#top{padding:22px 0 18px;border-bottom:2px solid var(--ink)}
+#app{padding:26px 0 max(28px,env(safe-area-inset-bottom))}
+.brand{gap:10px}
+.brand small{display:block;font-size:11px;letter-spacing:.12em}
+.logo{width:50px;transform:rotate(-10deg)}
+.cube{width:100%;display:block}
+.help,.quiet,.primary{border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.help{font-size:14px;border-radius:24px}
+.primary{background:var(--gold);box-shadow:var(--lift);padding:12px 25px;font-size:17px;gap:14px}
+.text,.ref{border:0;background:none;font-size:14px;padding:6px;gap:5px}
+.text:not(:disabled):hover{text-decoration:underline;text-underline-offset:4px}
+.grow{flex:1;min-width:0}
+.intro{margin-bottom:20px}
+.intro p{margin-top:7px}
+.switch{display:flex;flex-shrink:0;align-items:stretch;padding:4px;border-radius:16px;background:#e8eceb;border:1px solid #d4dcdb;gap:2px}
+.switch button{min-width:0;border:none;background:transparent;flex:1 1 auto;white-space:nowrap;color:#506073;font-size:14px;padding:8px 14px;border-radius:12px}
+.switch button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:0 2px 3px #192c4012}
+.modes{background:#fffdf5;border:2px solid var(--ink)}
+.modes button{font-size:15px}
+.mobilepick,.mobilebr{display:none}
+.pair,.boards,.bookrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.panel,.score,.startbar,details{background:var(--paper);border:2px solid var(--ink);border-radius:24px;box-shadow:0 5px 0 #24394915}
+.side1{--wash:#fff0e8;--accent:#ffa47e;--deep:#a13f1e}
+.prep{padding:0 24px 20px;overflow:hidden}
+.paneltop{background:var(--wash);border-bottom:1.5px solid var(--ink);margin:0 -24px;padding:5px 22px;font-size:15px;gap:10px}
+.flag,.counter{display:inline-flex;justify-content:center;align-items:center;min-width:51px;background:var(--accent);border-radius:9px;padding:4px 10px;border:1.8px solid var(--ink);font-size:15px;font-weight:900;letter-spacing:.04em;font-family:system-ui,"Hiragino Sans",sans-serif;font-variant-numeric:tabular-nums}
+.paneltop .text{margin-left:auto}
+.identity{padding:20px 0 17px;gap:15px}
+.bigcube{width:68px;filter:drop-shadow(0 5px 0 #22334413)}
+.chooser{display:block;position:relative}
+.chooser .product{appearance:none;-webkit-appearance:none;display:block;width:100%;font-weight:800;letter-spacing:0;font-size:17px;border:1.5px solid var(--ink);background:white;padding:10px 30px 10px 12px}
+.chooser>span{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;display:flex}
+.identity .sub{margin:6px 0 0 2px}
+.summary-title{margin:0 0 5px}
+.summary-title small{font-size:12px}
+.move-summary{display:flex;align-items:center;gap:10px;min-height:47px;font-size:15px;border-top:1px dashed #cbd6d4}
+.move-summary>b{flex:1}
+.track{width:clamp(58px,7vw,86px);height:8px;border-radius:5px;background:#e8eeed;overflow:hidden}
+.track span,.meter div{height:100%;background:var(--accent);border-radius:inherit;display:block}
+.odds{min-width:61px;font-weight:800;font-size:15px;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.005em}
+.cost,.pip{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+.cost{font:700 14px/1.3 system-ui,sans-serif;min-width:52px;justify-content:flex-start}
+.pip{color:var(--ink);overflow:hidden;border:1.3px solid #405166;border-radius:50%;line-height:1;gap:0;vertical-align:middle;font-size:13px;letter-spacing:0}
+.pip span{display:grid;place-items:center;width:23px;height:23px;font-weight:800}
+.pip.twin{border-radius:7px}
+.pip.twin span{width:17px;height:24px;line-height:1.2;font-size:13px}
+.dice-link{width:100%;background:var(--wash);color:var(--deep);border:0;margin-top:14px;min-height:48px;font-size:15px}
+.dice-link svg:last-child{margin-left:auto;width:18px}
+.startbar{margin-top:22px;padding:15px 22px;border-radius:21px}
+.order{gap:20px}.order button{min-width:64px}
+.startbar .primary{min-width:43%;font-size:18px}
+.fine{text-align:center;margin-top:20px;font-size:13px}
+.ref{display:flex;margin:0 auto;text-decoration:underline;text-underline-offset:4px;color:var(--muted);font-size:13px}
+dialog{padding:0;border:2px solid var(--ink);border-radius:24px;width:min(610px,calc(100% - 34px));max-width:none;max-height:93vh;max-height:93dvh;color:var(--ink);background:var(--paper);box-shadow:0 12px 40px #14232f36;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#152f47a8}
+body:has(dialog[open]){overflow:hidden}
+.cap,.foot{padding:13px 22px;flex-shrink:0}
+.cap{border-bottom:1px solid var(--line);background:#f7f6ee}
+.cap h2,.current h2{font-size:21px}
+.close{border:0;background:transparent;padding:6px;width:44px}
+.scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:18px 24px}
+.scroll p,.scroll h3{margin:8px 0 12px}
+.scroll .summary-title{margin-top:12px}
+.foot{border-top:1px solid var(--line);justify-content:flex-end;padding-bottom:19px}
+.tabs{margin-bottom:10px}
+.stages{margin:12px 0}
+.bits,.legend{display:flex;flex-wrap:wrap;gap:7px}
+.bits button{font-size:14px}
+.legend{margin:14px 0;gap:7px 10px}
+.legend>span{font-size:12px;white-space:nowrap}
+.legend .pip{margin-right:4px}
+.checkmove,.bookmove{width:100%;border:1.5px solid var(--line);font-size:15px;gap:12px;text-align:left;padding:10px 12px}
+.checkmove small,.bookmove small,.logrow small,.score>small{display:block;font-weight:550;font-size:12px;margin-top:3px}
+.checkmove[aria-pressed=true],.bits [aria-pressed=true],.manualrow [aria-pressed=true]{background:var(--wash);border-color:var(--deep);color:var(--ink)}
+.checkmove:disabled[aria-pressed=false]{color:#526070;background:transparent}
+.list{display:grid;gap:7px}
+.tick{border:1.5px solid #a2b2b0;width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center}
+[aria-pressed=true] .tick{background:var(--deep);color:white;border-color:var(--deep)}
+.chance{text-align:right;min-width:66px}
+.wide{width:100%;margin:14px 0 3px}
+.faceRow{display:grid;grid-template-columns:25px repeat(6,minmax(0,1fr));gap:6px;margin:6px 0;align-items:center;text-align:center}
+.faceRow button,.manualrow button{padding:2px;border-color:#afbfbe}
+.faceRow>b,.manualrow>b{border-radius:7px;background:var(--ink);color:white;font-size:13px;line-height:24px;text-align:center;min-width:24px}
+.check,.field,.turnline,.addrow{font-weight:700;font-size:15px}
+.check{gap:8px;min-height:45px}
+.field{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap;margin:14px 0}
+.addrow{margin:10px 0}.addrow select{flex:1}.addrow button{flex:none}
+.tray{display:flex;justify-content:center;gap:7px;padding:12px 6px 0}
+.tray>div{display:grid;justify-items:center;align-items:center;background:#fff9e6;border:1px solid #d9c48a;min-height:70px;border-radius:14px;width:70px;font-weight:bold}
+.match{border-top:1px solid var(--line);padding:10px 0;font-size:14px;gap:7px}
+.match b{flex:1}
+.match small{min-width:58px;text-align:right}
+.manualrow{gap:6px;margin-top:9px}.manualrow button{flex:1}
+.good{color:var(--deep);font-weight:850}
+.warning{background:#fff1d3;padding:8px 14px;border-radius:11px;color:#804517}
+.reader h3{margin:16px 0 5px}
+.reader p,.reader li{font-size:15px;line-height:1.8}
+.reader ul{padding-left:1.5em}
+#notice{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);padding:10px 15px;z-index:10;background:var(--ink);color:white;font-weight:700;border-radius:15px;font-size:14px;width:max-content;max-width:95%;pointer-events:none}
+#notice:empty{display:none}
+.toolbar{margin-bottom:15px}
+.boards{gap:16px}
+.score{padding:16px 24px;background:#f7f7f3}
+.score.active{background:var(--wash);box-shadow:0 4px 0 var(--ink)}
+.scorename{font-size:19px;flex-wrap:wrap}
+.hp{gap:7px;font-variant-numeric:tabular-nums}
+.hp strong{font-size:34px}
+.weak{margin-left:auto;font-size:13px;font-weight:800}
+.meter{background:#e1e5e3;height:13px;border-radius:8px;overflow:hidden;border:1px solid var(--ink);margin-bottom:8px}
+.current,.done{padding:21px 25px;margin-top:20px}
+.current .mini{padding:7px 12px;font-size:14px}
+.counter{vertical-align:middle}
+.advice{flex-wrap:wrap;gap:5px 13px;background:var(--wash);border-radius:13px;padding:12px 14px;margin:12px 0 8px;font-size:15px}
+.advice strong{font-size:18px}
+.bookrows{gap:10px;margin:12px 0 5px}
+.bookmove{padding:14px 16px}
+.bookmove.favored{border:2px solid var(--ink);background:var(--wash);box-shadow:0 2px 0 var(--ink)}
+.block{white-space:nowrap}
+.tally{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.tally button{flex:1;min-width:42px;padding:8px 4px;font-size:16px;}
+.tally select{text-align:center;font-weight:bold;font-size:19px;width:90px;min-height:48px;padding:6px}
+.turnline{margin:14px 0}
+.turnline button{min-width:75px}.memo{width:100%}
+.noteBox{border-radius:12px;background:#fff5d8;padding:14px;font-size:14px}
+.noteBox .cost{margin-right:7px}
+.noteBox span:not(.pip){line-height:1.8}
+details{margin-top:20px;box-shadow:none;border-color:#ccd4d1;padding:5px 22px;border-radius:16px}
+summary{cursor:pointer;padding:12px 0;font-weight:700}
+.logrow{display:grid;grid-template-columns:34px 58px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.done{text-align:center}.done .cube{width:72px;margin:0 auto 10px}.done p{margin:8px 0 16px}
+@media(hover:hover){button:not(:disabled):hover{filter:brightness(.96);border-color:var(--ink)}}
+@media(max-width:950px){
+  #top,#app{width:calc(100% - 36px)}#top{padding:13px 0}#app{padding-top:17px}
+  .intro p{max-width:360px}.pair{gap:14px}.prep{padding:0 15px 15px}
+  .paneltop{margin:0 -15px;padding:4px 14px}
+  .identity{gap:8px}.bigcube{width:46px}
+  .chooser .product{font-size:16px;padding-left:9px}
+  .track{display:none}.bookmove{gap:7px;padding:10px}.bookmove svg{display:none}
+  .modes button{font-size:14px;padding:9px}.move-summary{gap:6px}
+}
+@media(max-width:730px) {
+  #top,#app{width:calc(100% - 26px)}#top{padding:12px 0}#app{padding-top:16px}
+  .intro{display:block;margin-bottom:12px}.intro p{max-width:none;margin:6px 0 12px}
+  .pair,.bookrows{display:block}.prep:not(.show){display:none}
+  .mobilepick{display:flex;margin:9px 0}.mobilepick button{padding:8px 4px}
+  .mobilepick button:first-child[aria-pressed=true]{color:var(--ink);background:#7de2d1}
+  .mobilepick button:last-child[aria-pressed=true]{color:var(--ink);background:#ffad8b}
+  .startbar{flex-direction:column;gap:10px;padding:12px 14px 16px;margin-top:14px}
+  .startbar .primary,.order,.order .switch{width:100%}
+  .order{gap:12px}.order .switch{flex:1;min-width:0}.order b{flex:none}.order button{min-width:0}
+  .brand{gap:7px}.logo{width:40px}.help{padding:7px 11px;gap:4px}
+  .brand h1{font-size:19px}.brand small{font-size:10px}
+  .bigcube{width:54px}.identity{padding:14px 0 12px}
+  .move-summary{min-height:43px;font-size:14px}
+  .paneltop{font-size:14px;padding-block:2px}
+  .flag{font-size:13px;min-width:41px;padding:4px 7px}
+  .dice-link{margin-top:9px;min-height:44px}.mobilebr{display:block}
+  .switch button{padding:7px 9px}.modes button{font-size:14px}
+  .toolbar,.toolbar button{font-size:13px;gap:5px}
+  .toolbar{margin-bottom:7px}.toolbar b{display:none}
+  .boards{gap:9px}.score{padding:12px 9px;border-radius:16px}
+  .scorename{gap:5px;font-size:14px;letter-spacing:-.02em}.scorename .flag{font-size:11px;min-width:0;padding:3px 5px}
+  .hp{gap:4px}.hp strong{font-size:26px}.hp small{font-size:10px}
+  .weak{font-size:0}.weak .pip span{width:19px;height:19px;font-size:11px}
+  .score>small{font-size:11px}.current{margin-top:14px;padding:12px 10px;border-radius:17px}
+  .current h2{font-size:17px}.current .mini{font-size:13px}.counter{font-size:12px;padding:3px 8px;min-width:0}
+  .current p,.hintline small,.fine{font-size:12px}
+  .advice{padding:10px;margin:10px 0;gap:4px 8px;font-size:14px}.advice strong{font-size:16px}
+  .bookmove{font-size:14px;margin-bottom:7px}.hintline .text{flex:none;font-size:12px}
+  .logrow{font-size:12px;gap:6px;grid-template-columns:20px 42px minmax(0,1fr) auto}
+  details{padding:4px 12px;font-size:14px}.turnline button{min-width:58px}
+  dialog{width:calc(100% - 12px);border-radius:18px;max-height:96vh;max-height:96dvh}
+  .cap,.foot{padding:9px 13px;gap:8px}.cap h2{font-size:18px}.foot{padding-bottom:14px}
+  .foot button{font-size:14px;padding:9px 12px;gap:5px}
+  .scroll{padding:12px}.bits button,.tabs button,.stages button{padding:7px;font-size:13px}
+  .checkmove,.match{font-size:13px;gap:6px;padding:8px 5px}
+  .checkmove small,.match small{font-size:11px}
+  .chance{min-width:54px}.odds{font-size:14px;min-width:52px}
+  .cost{font-size:12px;min-width:44px}.pip span{height:21px;width:21px;font-size:12px}
+  .pip.twin span{width:16px;height:24px;font-size:12px}
+  .faceRow{gap:4px;grid-template-columns:21px repeat(6,minmax(0,1fr))}
+  .faceRow small{font-size:11px}.faceRow button{padding:1px}
+  .tally{gap:5px}.tally select{width:71px;padding:4px 1px;font-size:17px}.tally button{font-size:14px}
+  .noteBox{padding:10px;font-size:13px}.text{font-size:13px}
+}
+@media(max-width:365px){
+  .bigcube{display:none}.logo{width:31px}.brand h1{font-size:17px}
+  .modes button,.tabs button,.stages button,.switch button,.mobilepick button{font-size:12px;padding:7px 4px}
+  .paneltop .text{font-size:12px}.prep{padding-inline:11px}
+  .checkmove{gap:4px}.checkmove .tick{width:17px;height:17px}
+  .manualrow{gap:3px}.pip.twin span{width:14px;font-size:11px}
+  .foot button{font-size:13px;padding-inline:7px}.scroll{padding:10px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #top{padding:6px 0}.logo{width:35px}.brand small,.intro p{display:none}
+  #app{padding-top:9px}.intro{display:flex;gap:5px;margin-bottom:10px}.intro h2{font-size:18px}
+  .cap,.foot{padding:4px 14px 7px}.foot button{padding:6px 12px}
+  .scroll{padding-block:10px}.prep{padding-bottom:10px}
+  .identity{padding:9px 0}.move-summary{min-height:35px}
+  .paneltop{padding-block:0}.startbar,.current{margin-top:12px}
+  .score{padding:8px 12px}.hp strong{font-size:22px}.scorename{font-size:15px}
+}
+
+#top{padding-block:13px}
+.pages{margin-left:auto;margin-right:8px}
+.realcheck{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:750;cursor:pointer}
+.startbar .primary{min-width:31%}
+#app:has(.play){padding-top:9px}
+.play{max-width:890px;margin:auto}
+.play .score{padding:9px 20px}
+.play .hp{gap:12px}
+.play .hp strong{font-size:28px;line-height:1.3}
+.play .score>small{margin:0}
+.play .meter{margin:5px 0;height:10px}
+.play .current{margin-top:12px;padding:17px 22px}
+.play .toolbar{margin-bottom:8px}
+.recent{font-size:14px;line-height:1.6;background:#fff8d9;border:1px solid #d8c887;border-radius:13px;padding:9px 16px;margin-top:13px;overflow-wrap:anywhere}
+.spread,.commit,.commit>div,.robot{display:flex;align-items:center;justify-content:center;gap:12px}
+.spread{gap:16px;background:var(--wash);padding:12px;border-radius:17px;margin-top:12px}
+.stone{width:29%;display:flex;flex-direction:column;align-items:center;gap:5px}
+.stone>span{display:grid;place-items:center;width:66px;height:59px;border-radius:14px;border:2px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink)}
+.stone .cube{width:44px}
+.stone .pip span{font-size:21px;height:37px;width:37px}
+.stone .pip.twin span{width:24px;height:34px;font-size:18px}
+.stone.spent>span{border-color:var(--deep);background:#fffbea}
+.stone.spent small{color:var(--deep);font-weight:800}
+.rulepin,.robot{font-size:14px;color:var(--muted);font-weight:750}
+.play .bookrows{gap:8px}
+.tile{padding:10px 14px;border-color:#74848b}
+.tile:disabled{background:#f2f4f3;opacity:1!important;border-color:#d6dedb}
+.tile[aria-pressed=true]{border:2px solid var(--deep);background:var(--wash);color:var(--ink);padding:9px 13px}
+.tile .selectlabel svg{display:block}
+.tile .selectlabel{font-size:12px;font-weight:750;min-width:46px;text-align:center;display:flex;justify-content:center}
+.tile:not(:disabled) .selectlabel,.tile[aria-pressed=true] .selectlabel{color:var(--deep)}
+.tile[aria-pressed=true] .selectlabel{border-radius:12px;background:var(--deep);color:white;padding:4px}
+.commit{justify-content:space-between;min-height:56px;margin-top:10px}
+.commit>b{font-size:15px}
+.commit>div{flex:none}
+.commit .primary{min-width:185px}
+.event{padding:8px 0;border-top:1px dashed var(--line)}
+.play .manualrow{max-width:480px;margin-inline:auto}
+@media(min-width:731px) and (max-height:820px){
+  #app{padding-top:15px}.intro{margin-bottom:14px}.intro p{margin-top:3px}.identity{padding:12px 0}
+  .move-summary{min-height:42px}.startbar{margin-top:15px;padding:11px 19px}
+  .fine{margin-top:12px}.prep{padding-bottom:16px}
+}
+@media(max-width:950px){
+ .order{gap:7px}.order button{padding:7px 9px;min-width:46px}
+ .realcheck{font-size:13px}
+}
+@media(max-width:730px){
+ #top{flex-wrap:wrap;gap:9px;padding:10px 0}
+ .pages{order:3;width:100%;margin:0}
+ .startbar{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+ .order{grid-column:1/-1}.realcheck{font-size:12px;letter-spacing:-.04em}
+ .startbar .primary{padding:11px 6px;gap:3px;font-size:15px}
+ .startbar .primary:nth-child(2){grid-column:1/-1}
+ .intro p{font-size:13px}.intro h2{font-size:21px}
+ .play .hp{gap:5px}.play .hp strong{font-size:23px}
+ .play .score{padding:8px;border-radius:13px}.play .hp small{font-size:10px}
+ .play .current{padding:12px}
+ .rulepin{font-size:11px}.play .summary-title{gap:3px}
+ .play .bookrows{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .tile,.tile[aria-pressed=true]{display:grid;grid-template-columns:auto auto;gap:5px 2px;min-width:0;padding:9px 8px;margin:0}
+ .tile[aria-pressed=true]{padding:8px 7px}
+ .tile .grow{grid-column:1/-1;font-size:13px;letter-spacing:0}
+ .tile .selectlabel{font-size:11px;min-width:24px;justify-self:end}
+ .tile[aria-pressed=true] .selectlabel{padding:2px 5px}
+ .tile[aria-pressed=true] .selectlabel svg{display:block;width:15px}
+ .tile .cost{zoom:.93}
+ .spread{gap:3px;align-items:flex-start;margin-top:8px;padding:10px 4px}
+ .stone{width:33%}.stone>span{width:56px;height:54px}
+ .stone .pip.twin span{width:22px}
+ .stone small{font-size:11px;text-align:center}
+ .commit{display:block;text-align:center;margin-top:9px}
+ .commit>b{font-size:14px}.commit>div{margin:6px 0 4px;gap:6px}
+ .commit .primary{flex:1;min-width:0;padding:10px}
+ .recent{font-size:12px;padding:7px 10px}
+ .play .toolbar{margin:0}
+ body:has(.play) .pages{display:none}
+ body:has(.play) .brand small{display:none}
+ .play .manualrow{margin-top:5px}
+}
+@media(max-width:365px){
+  .play .hp{gap:3px}.play .hp strong{font-size:19px}.play .hp .flag{padding:3px 5px;min-width:33px;font-size:12px}
+  .play .current{padding:10px 8px}.tile .grow{font-size:12px}.tile .cost{zoom:.8}
+  .startbar .primary{font-size:14px}.startbar .primary svg{display:none}
+  .startbar{padding-inline:7px}.realcheck{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:650px) {
+  body:has(.play) #top{display:none}
+  body:has(.play) #app{width:calc(100% - 24px);padding-top:3px}
+  .play{display:grid;grid-template-columns:minmax(160px,26%) 1fr;gap:9px 12px}
+  .play .toolbar{grid-column:1/-1;margin:0}
+  .play .boards{display:flex;flex-direction:column;grid-column:1;grid-row:2;gap:10px}
+  .play .score{padding:8px 10px;border-radius:15px}
+  .play .hp{gap:6px}.play .hp strong{font-size:21px}
+  .play .score>small{font-size:11px}
+  .play .recent{grid-column:1;grid-row:3;margin:0;padding:7px;font-size:11px}
+  .play .current,.play .done{grid-column:2;grid-row:2/4;margin:0;align-self:start;padding:10px 12px;border-radius:16px}
+  .play .current h2{font-size:17px}.play .current .counter{font-size:13px}
+  .spread{margin:5px 0;padding:5px}.stone{flex-direction:row;justify-content:center;width:32%;gap:7px}
+  .stone>span{width:47px;height:40px;flex:none;box-shadow:0 1px 0 var(--ink);border-radius:9px}
+  .stone .pip span{font-size:15px;width:27px;height:27px}.stone .pip.twin span{font-size:13px;width:17px;height:25px}
+  .stone .cube{width:32px}.stone small{font-size:11px}
+  .play .bookrows{display:grid;margin:6px 0;gap:5px}
+  .play .tile{display:flex;padding:5px 7px;font-size:13px;gap:4px;margin:0}
+  .play .tile .selectlabel{font-size:10px;min-width:27px}
+  .play .tile .grow{font-size:12px}
+  .play .tile .cost{zoom:.85}
+  .commit{display:flex;margin:4px 0 0;min-height:42px}.commit>div{gap:3px;margin:0}
+  .commit .primary{padding:8px 12px;min-width:112px;font-size:14px}
+  .commit>b{font-size:12px}.commit .text{font-size:12px}
+  .play details,.play .fine{grid-column:1/-1;margin-top:3px}
+}
+.variant{font-size:12px;font-weight:700;white-space:nowrap;display:inline-block;padding:4px 8px;background:#fff0b2;color:#624910;vertical-align:middle;border-radius:8px}
+@media(max-width:730px){
+  #top{padding-block:7px}.switch{padding:3px}
+  .intro p{font-size:12px;margin:3px 0 8px}
+  #app{padding-top:11px}.prep{padding-bottom:11px}
+  .mobilepick{margin:5px 0 9px}.intro{margin-bottom:8px}
+  .move-summary{min-height:38px}.identity{padding:9px 0}
+  .startbar{margin-top:10px;gap:7px;padding-block:8px 12px}
+  .order .switch button{min-height:40px}
+  .scorename .flag{white-space:nowrap}
+  .weak{font-size:11px}
+  .play .hp{gap:4px}.play .weak{font-size:10px}.play .hp .flag{min-width:34px;padding:3px 5px}
+}
+@media(max-width:375px){.play .weak,.weak{font-size:0}.summary-title{gap:6px}}
+@media(orientation:landscape) and (max-height:540px) and (min-width:650px){
+ body:has(.play) #top{display:flex;border:0;position:absolute;right:calc(50% - 47px);top:2px;width:auto;z-index:2;padding:0}
+ body:has(.play) #top .brand, body:has(.play) #top .pages, .play .toolbar>b{display:none}
+}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="app"></main>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+<noscript>このノートでは、確率の計算と対戦の記録にJavaScriptを使います。</noscript>
+<script id="model">
+'use strict';
+const Notebook = (() => {
+
+  // 2026年版の実物の識別・集計に必要な値。文字列は「カード名/必要エネ/基本値[/別タイプ]」。
+  // 商品別の照合箇所、表記ゆれと対象外は README の調査メモを参照。
+  const types = '草炎水雷超闘悪鋼空竜無';
+  const kits = {};
+  const slots = [0,1,2,2,3,3];
+  function cards(list) {
+    return list.split(' ').map(token => {
+      const [name, cost, value, type=cost[0]] = token.split('/');
+      return {name, cost, value:+value, type};
+    });
+  }
+  function supply(a,b,s,d) {
+    return [[...a],[...b],[...s],d.split(' ')];
+  }
+  function start(id, name, weak, parts, list, extra) {
+    kits[id] = {id, name, group:'スタート', weak, parts, list:cards(list), promo:cards(extra)[0]};
+  }
+  start('S01','フシギダネ','炎',supply('草炎雷','悪闘超','草草草空水炎鋼悪闘','草草 草草 草草 草草 草草 草悪 草悪 悪悪 闘闘'),
+    'つるのムチ/草/10 はっぱカッター/草草/20 やどりぎのタネ/草草/10 くさむすび/草草草/30 とつげき/草草草/30 ギガドレイン/草草草草/40 アシッドボム/悪無無/10','アロマストーム/草草草草/30');
+  start('S02','ヒトカゲ','水',supply('炎雷鋼','闘空超','炎炎炎雷水草鋼悪闘','炎炎 炎炎 炎炎 炎炎 炎炎 炎雷 超超 雷鋼 炎鋼'),
+    'ひのこ/炎炎/20 ヒートアップ/炎炎/10 かえんほうしゃ/炎炎炎/40 ほのおのキバ/炎炎炎炎/30 フレアストーム/無無無無無/20/炎 かみなりパンチ/雷無無/10 メタルクロー/鋼無無/20','フレイムアップ/炎炎炎/20');
+  start('S03','ゼニガメ','雷',supply('草水雷','闘空悪','水水水超炎草鋼悪闘','水水 水水 水水 水水 水水 水闘 水闘 闘闘 草悪'),
+    'みずでっぽう/水/10 からにこもる/水/0 みずのはどう/水水/20 シェルアタック/水水水/30 バブルこうせん/水水水/30 ハイドロアンガー/水水水水/40 マッドショット/闘無無無/30','カチカチこうら/水水水/20');
+  start('S04','ピカチュウ','闘',supply('鋼水雷','闘空悪','雷雷雷超炎草鋼悪闘','雷雷 雷雷 雷雷 雷雷 雷雷 雷鋼 雷鋼 悪悪 炎雷'),
+    'かじる/雷/10 でんきショック/雷雷/10 エレキラッシュ/雷雷/20 10まんボルト/雷雷雷/30 かみなり/雷雷雷/20 ボルテッカー/雷雷雷雷/40 アイアンテール/鋼/20','クリティカルボルト/雷雷雷雷/30');
+  start('S05','イーブイ','闘',supply('炎草水','空超悪','空空空超雷水鋼悪闘','空空 空空 空空 空空 超空 悪空 闘闘 悪悪 超悪'),
+    'しっぽではたく/空/10/無 たいあたり/空空/10/無 とっしん/空空/30/無 はねまわる/空空空/0/無 ぜんりょくダッシュ/無無無無無/40 あまえる/超/20 かみつく/悪無無/10','ねころぶ/空空/0/無');
+  start('S06','ミュウ','悪',supply('炎水草','超闘悪','超超超超空雷鋼悪闘','超超 超超 超超 超超 超超 超悪 水闘 闘闘 悪悪'),
+    'ねんりき/超/10 サイケこうせん/超超/20 バリアー/超超/0 メモリースキップ/超超/20 サイコショット/超超超/30 サイコキネシス/超超超/20 リフレクション/超超超超/0','ミラクルビーム/超超/10');
+  start('S07','ゲンガー','超',supply('草鋼炎','悪超空','悪悪悪超超雷空闘水','悪悪 悪悪 悪悪 悪悪 悪悪 超悪 超悪 炎空 雷空'),
+    'ガスでつつむ/悪/10 ホロウショット/悪悪/20 まっさかさま/悪悪/20 かげしばり/悪悪悪/30 ヘドロばくだん/悪悪悪/30 ファントムトリック/悪悪悪悪/10 サイコウェーブ/超無無無/30','ナイトロック/悪悪悪悪/30');
+  start('S08','メタグロス','炎',supply('炎鋼雷','超悪空','鋼鋼鋼雷闘悪水炎草','鋼鋼 鋼鋼 鋼鋼 鋼鋼 鋼鋼 闘鋼 雷雷 水空 草闘'),
+    'ビーム/鋼/10 しそくえんざん/鋼鋼/20 ワイドプレス/鋼鋼/20 ストレートスタンプ/鋼鋼鋼/30 コメットパンチ/鋼鋼鋼/20 ヘビーボンバー/鋼鋼鋼鋼/40 だいばくはつ/無無無無無/100','こうてつのツメ/鋼/10');
+  start('S09','ルカリオ','炎',supply('鋼水雷','闘空超','闘闘闘鋼鋼悪炎超雷','闘闘 闘闘 闘闘 闘闘 闘闘 闘鋼 闘鋼 炎雷 鋼鋼'),
+    'キック/闘/10 はっけい/闘闘/20 はどうナックル/闘闘/20 まわしげり/闘闘闘/20 オーラづき/闘闘闘/30 はどうだん/闘闘闘闘/40 メタルクロー/鋼無無無/30','しんくうは/闘闘闘/20');
+  start('S10','チルタリス','水',supply('草雷鋼','空悪闘','空空空超超水雷炎草','空空 空空 空空 空空 空空 超空 超空 水雷 超超'),
+    'つつく/空/10 ふわふわひこう/空空/20 はねやすめ/空空/0 つばめがえし/空空空/30 そらをとぶ/空空空/40 ゴッドバード/空空空空/30 ムーンフォース/超無無無/30','スリーピーソング/空空空/20');
+  start('S11','カイリュー','竜',supply('水雷炎','空超闘','水水水雷雷超空炎草','水雷 水雷 水雷 水雷 水雷 水水 炎雷 水鋼 雷雷'),
+    'りゅうのはどう/水雷/20/竜 ツメできりさく/雷雷/20/竜 たたきつぶす/水水水/20/竜 ドラゴンブラスト/水水水雷雷/60/竜 スケイルプレス/水水無無/30 ハリケーンテール/雷雷無無/20 しんそく/無無無無/30','ストームコール/水水雷雷/30/竜');
+
+  // たんけんのA/Bは手元の5枚で識別。ABは双方のパックを持つ場合だけ。
+  function box(id,name,weak,base,s,d,a,b) {
+    kits[id]={id,name,weak,base,group:'たんけん '+id.slice(1,3),parts:supply('','',s,d),a:cards(a),b:cards(b)};
+  }
+  box('T01a','カイロス','空','S01','草草','草草 闘闘',
+    'しゅうちゅう/草/0 たえる/草草/0 つのでたたく/草草草/20 ハサミギロチン/草草草草草/0/無 かわらわり/闘/20',
+    'チャージばさみ/草草/20 ぎゃくじょうスイング/草草草/10 とつげき/草草草/30 ひっさつばさみ/草草草草/20 じごくぐるま/闘無無無/30');
+  box('T01b','ファイヤー','水','S02','炎空','炎炎 空空',
+    'ほのおのつばさ/炎炎/30 ねっぷう/炎炎炎/30 かえんほうしゃ/炎炎炎炎/40 フレアドライブ/炎炎炎炎炎/50 ぼうふう/空無無無/20',
+    'ほのおのうず/炎炎/20 ヒートブレス/炎炎炎/40 もえつきる/炎炎炎炎/80 ウイングラッシュ/空/20 そらをとぶ/空無無/30');
+  box('T01c','フリーザー','鋼','S03','水空','水水 空空',
+    'アイスウイング/水水/10 いてつくやいば/水水水/30 ブリザードストーム/水水水水/30 エアカッター/空無無無/40 はねやすめ/空空/0',
+    'フリーズダイブ/水/10 アイスショット/水水/20 コールドブレス/水水水/20 ぜったいれいど/水水水水/40 そらをとぶ/空無無/30');
+  box('T01d','サンダー','闘','S04','雷空','雷雷 空空',
+    'でんじフラッシュ/雷雷/20 でんきショック/雷/10 ボルトラッシュ/雷雷雷雷/10 つばめがえし/空/20 バリバリウイング/空無無無無/40',
+    'ダブルサンダー/雷/0 エレキアロー/雷雷/20 ほうでん/雷雷雷/30 サンダーチェイン/雷雷雷雷/30 そらをとぶ/空無無/30');
+  box('T01e','イワーク','草','S09','闘闘','闘闘 闘闘',
+    'がんせきタックル/闘闘/10 いわおとし/闘闘闘/20 ロックウォール/闘闘闘/30 ハードインパクト/闘闘闘闘/30 ジャイロボール/鋼無無/20',
+    'ぶつかる/闘/10 いわなだれ/闘闘/20 ワイルドタックル/闘闘闘/30 がんせきバリア/闘闘闘闘/40 アイアンテール/鋼無無/20');
+  box('T01f','ベトベター','闘','S07','悪悪','悪悪 悪悪',
+    'どくガス/悪/10 ベトベトなげ/悪悪/20 どくどくヒール/悪悪悪/30 ヘドロでかこむ/悪悪悪/30 ベノムパンチ/悪悪悪悪/40',
+    'どくガス/悪/10 ベノムスリップ/悪悪/20 どくどくボンバー/悪悪悪/30 ヘドロタックル/悪悪悪/20 いやがらせベノム/悪悪悪悪/20');
+  box('T02a','ゲッコウガ','草','S03','水水','水超 草水',
+    'たきのぼり/水水/20 へんげぎり/水水/20 みずしゅりけん/水水水/0 かげうち/超無無/20 つじぎり/悪無無無/30',
+    'みずでっぽう/水/10 かすみぎり/水水/20 ぶんしんのじゅつ/水水水水/0 くさわけ/草無無/20 けたぐり/闘無無/20');
+  box('T02b','カヌチャン','炎','S06','超鋼','超超 超超',
+    'たたく/超/10 ようせいのかぜ/超超/10 ハンマーストライク/超超超/10 じゃれつく/超超超超/10 メタルクロー/鋼無/10',
+    'どつく/超/10 ドレインキッス/超超/10 なきわめく/超超超/10 ワイルドスタンプ/超超超/10 ワンダーインパクト/超超超超/10');
+  box('T02c','ヤミラミ','超','S07','悪悪','悪悪 水悪',
+    'ツメでひっかく/悪/10 だましうち/悪悪/20 ほりかえす/悪悪/30 そそのかす/悪悪悪/20 こごえるかぜ/水/20',
+    'ダーククロー/悪/10 ころばす/悪悪/20 あくのはどう/悪悪悪/20 ジュエルフラッシュ/悪悪悪悪/50 サイケこうせん/超超/30');
+  box('T02d','ボスゴドラ','闘','S08','鋼鋼','鋼鋼 鋼鋼',
+    'メタルクロー/鋼/10 はがねのずつき/鋼鋼/10 タイラントシールド/鋼鋼鋼/30 とつげき/鋼鋼鋼鋼/40 がんせきふうじ/闘無無無/30',
+    'ぶつかる/鋼/10 こうてつボディ/鋼鋼/20 パワフルスチール/鋼鋼鋼/20 アイアンヘッド/鋼鋼鋼/30 れいとうパンチ/水無無無/20');
+  box('T02e','レックウザ','竜','S02','炎雷','炎雷 炎雷',
+    'ひきさく/炎/20/竜 りゅうのはどう/炎炎/30/竜 ワイドブレイカー/炎炎雷/30/竜 げきりんランページ/炎炎炎雷雷/60/竜 ドラゴンフレイム/炎炎無無/40',
+    'たつまき/雷/10/竜 ドラゴンクロー/炎雷/20/竜 ドラゴンテール/炎雷雷/30/竜 ドラゴンバースト/炎無無無/10/竜 かみなり/雷雷雷/30');
+  box('T02f','ラッキー','闘','S10','空空','空空 空空',
+    'はたく/空空/20/無 チャンスタックル/空空/20/無 まるまるアタック/空空空/20/無 ドレインビンタ/空空空空/30/無 シャドーボール/超無無無/20',
+    'ひらてうち/空/10/無 タマゴうみ/空空/0/無 ラッキーパンチ/空空空/30/無 ぶちかます/空空空空/40/無 かえんほうしゃ/炎無無無/30');
+
+  function series(id,names,weak,parts,first,second,last) {
+    const steps=names.split(' ');
+    kits[id]={id,name:steps[2],weak,group:'進化セット',parts,steps,
+      stages:[cards(first+' 進化チャンス！/進/0'),cards(second+' 進化チャンス！/進/0'),cards(last)]};
+  }
+  series('E01','フシギダネ フシギソウ フシギバナ','炎',
+    supply('草草水雷鋼','超闘悪悪空','草草草草草草草草悪悪悪空空炎水','草草 草草 草草 草草 草草 草草 草草 草悪 草悪 草悪 草闘 闘悪 草炎 空空 悪悪'),
+    'ひっかける/草/10 プチドレイン/草草/20 タネばくだん/草草草/20',
+    'リーフタックル/草草草/20 ねむりごな/草草草草/20 メガドレイン/草草草草草/40',
+    'パワードレイン/草草草草草/30 こうごうせい/草草草草草/0 リーフストーム/草草草草草草/50 ブロッサムトルネード/無無無無無無無/40/草 ポイズンウィップ/悪無無無無無/40');
+  series('E02','ヒトカゲ リザード リザードン','水',
+    supply('炎炎草雷雷','超超闘悪空','炎炎炎炎炎炎炎炎雷雷雷超超草水','炎炎 炎炎 炎炎 炎炎 炎炎 炎炎 炎炎 炎雷 炎雷 炎雷 炎空 炎水 炎超 雷雷 超超'),
+    'もやす/炎/10 ほのおのツメ/炎炎/20 ヒートタックル/炎炎炎/30',
+    'ひをはく/炎炎炎/20 あついえんまく/炎炎炎炎/30 フレアテール/炎炎炎炎炎/50',
+    'フレイムアクセル/炎炎炎炎/20 ほのおのつばさ/炎炎炎炎炎/40 フレアストーム/無無無無無無無/30/炎 ブラストバーン/炎炎炎炎炎炎炎炎/100 かみなりパンチ/雷無無無無無/40');
+  series('E03','ゼニガメ カメール カメックス','雷',
+    supply('水水炎鋼鋼','超闘闘悪空','水水水水水水水水闘闘闘鋼鋼草炎','水水 水水 水水 水水 水水 水水 水水 水闘 水闘 水闘 水雷 水悪 草水 鋼鋼 闘闘'),
+    'みずかけ/水/10 こうらタックル/水水/20 かいてんアタック/水水水/20',
+    'スプラッシュ/水水水/20 こうらプレス/水水水水/30 アクアテール/水水水水水/40',
+    'こうらストライク/水水水水/30 ダブルランチャー/水水水水水/0 ハイドロアンガー/水水水水水水/40 げきりゅうシェルター/無無無無無無無/40/水 きあいだま/闘無無無無無/80');
+
+  function setting(id) {
+    const k=kits[id];
+    return {id,box:k.base?(id==='T01a'?'B':'A'):'',base:k.base||'',promo:false,extras:{}};
+  }
+  function shelves(cfg) {
+    const k=kits[cfg.id];
+    if (k.stages) return k.stages;
+    if (k.base) {
+      const all=[...(cfg.box.includes('A')?k.a:[]),...(cfg.box.includes('B')?k.b:[])];
+      return [[...new Map(all.map(m=>[m.name,m])).values()]];
+    }
+    return [cfg.promo?[...k.list,k.promo]:k.list];
+  }
+  function stock(cfg) {
+    const parts=[[],[],[],[]];
+    function include(id,count=1) {
+      for(let i=0;i<count;i++) kits[id].parts.forEach((p,j)=>parts[j].push(...p));
+    }
+    include(cfg.id,cfg.box==='AB'?2:1);
+    if(cfg.base) include(cfg.base);
+    for(const [id,n] of Object.entries(cfg.extras)) include(id,n);
+    return parts;
+  }
+
+  const size = cfg=>kits[cfg.id].stages?5:3;
+  function spare(cfg,dice) {
+    const free=stock(cfg);
+    for(const die of dice) {
+      if(die.length!==6) throw Error('面の数が合いません');
+      die.forEach((face,j)=>{
+        const row=free[slots[j]], i=row.indexOf(face);
+        if(i<0) throw Error('部品が足りません');
+        row.splice(i,1);
+      });
+    }
+    return free;
+  }
+  function valid(plan) {
+    try {
+      const {cfg,dice,hands}=plan, k=kits[cfg.id];
+      if(!k || cfg.promo && !k.promo || !!cfg.base!==!!k.base || !!cfg.box!==!!k.base) return false;
+      if(k.base && (!['A','B','AB'].includes(cfg.box) || !kits[cfg.base]?.promo)) return false;
+      if(Object.entries(cfg.extras).some(([id,n])=>!kits[id] || !Number.isInteger(n) || n<0 || n>5)) return false;
+      if(dice.length!==size(cfg)) return false;
+      spare(cfg,dice);
+      const pool=shelves(cfg);
+      return pool.length===hands.length && pool.every((list,s)=>hands[s].length===4 &&
+        new Set(hands[s]).size===4 && hands[s].every(i=>Number.isInteger(i) && !!list[i]));
+    } catch {return false}
+  }
+  function replaceFace(plan,d,f,value) {
+    if(!valid(plan) || !plan.dice[d] || !Number.isInteger(f) || f<0 || f>=6) return false;
+    const die=plan.dice[d], group=slots[f];
+    if(value===die[f]) return true;
+    if(spare(plan.cfg,plan.dice)[group].includes(value)) {
+      die[f]=value;
+      return true;
+    }
+    return false;
+  }
+  function swapFaces(plan,d,f,d2,f2) {
+    if(!valid(plan) || !plan.dice[d] || !plan.dice[d2] ||
+       !Number.isInteger(f) || !Number.isInteger(f2) || !(f in slots) || !(f2 in slots) || slots[f]!==slots[f2]) return false;
+    const x=plan.dice[d],y=plan.dice[d2];
+    [x[f],y[f2]]=[y[f2],x[f]];
+    return true;
+  }
+
+  // 無色の要求だけ、指定色を引いた残りを使える。複合チップは分けて数える。
+  const copies=(s,t)=>s.split(t).length-1;
+  function enough(cost,faces) {
+    const got=faces.join('');
+    return got.length>=cost.length && [...new Set(cost)].every(t=>t==='無'||copies(got,t)>=copies(cost,t));
+  }
+  const needs=new Map();
+  function target(cost) {
+    if(!needs.has(cost)) {
+      const colors=[...new Set(cost.replaceAll('無',''))];
+      if(colors.length>2) throw Error('3色以上のコストは未対応');
+      const [a,b]=colors;
+      const info={a:a?copies(cost,a):0,b:b?copies(cost,b):0,add:new Map()};
+      // 一の位は「2個分の面」の数、上位は指定2色の個数（各16進1桁、最大7個のサイコロ）。
+      for(const k of Object.values(kits)) for(const face of k.parts.flat()) {
+        if(!info.add.has(face)) info.add.set(face,(cost.includes('無')?face.length-1:0)
+          + (a?16*copies(face,a):0) + (b?256*copies(face,b):0));
+      }
+      needs.set(cost,info);
+    }
+    return needs.get(cost);
+  }
+  function odds(cost,dice,cache) {
+    if(cost==='進') return {hit:4,total:6,p:4/6};
+    if(dice.length>7) throw Error('計算できるのは7個までです');
+    const total=6**dice.length;
+    if(cost.length>dice.length*2) return {hit:0,total,p:0};
+    const {a,b,add}=target(cost);
+    const shortfall=cost.includes('無')?Math.max(0,cost.length-dice.length):0;
+    const steps=dice.map(die=>die.map(face=>add.get(face)).sort((x,y)=>x-y));
+    const key=cache && cost+'|'+steps.map(f=>f.join('.')).sort().join('/');
+    if(cache?.has(key)) return cache.get(key);
+    let outcomes=new Map([[0,1]]);
+    for(const step of steps) {
+      const next=new Map();
+      for(const [sum,n] of outcomes) for(const v of step) next.set(sum+v,(next.get(sum+v)||0)+n);
+      outcomes=next;
+    }
+    let hit=0;
+    for(const [sum,n] of outcomes) if((sum&15)>=shortfall && ((sum>>4)&15)>=a && (sum>>8)>=b) hit+=n;
+    const result={hit,total,p:hit/total};
+    if(cache) cache.set(key,result);
+    return result;
+  }
+
+  // 対戦相手や出目を知らない準備段階の比較用。点数は勝率でも期待ダメージでもない。
+  const recoil={'ボルテッカー':30,'だいばくはつ':120,'じごくぐるま':20};
+  const recover={'タマゴうみ':20,'はねやすめ':20,'こうごうせい':20,'ドレインキッス':10,'ねころぶ':10};
+  const shield={'からにこもる':20,'バリアー':20,'たえる':20,'がんせきタックル':10};
+  function grade(m,p) {
+    const base=m.value+(recover[m.name]||0)+(shield[m.name]||0)-(recoil[m.name]||0)*0.5;
+    return p*(18+Math.max(0,base));
+  }
+  function recommend(cfg,keep,puzzleMode=false) {
+    const count=size(cfg), pool=shelves(cfg), parts=stock(cfg), cache=new Map();
+    const used=pool.flatMap((list,s)=>keep?keep[s].map(i=>list[i]):list);
+    const colors=[...new Set(used.map(m=>m.cost).join('').replace(/[無進]/g,''))];
+    let best;
+    function evaluate(dice) {
+      let score=0, playable=0;
+      const hands=pool.map((list,s)=>{
+        const available=dice.slice(0,3+s);
+        const rated=list.map((m,i)=>{
+          const p=odds(m.cost,available,cache).p;
+          let v=grade(m,p);
+          if(puzzleMode && !kits[cfg.id].steps && !useful(m)) v=-1;
+          if(!puzzleMode && s===0 && m.cost!=='進') {
+            const first=Math.max(...[0,1,2].map(skip=>odds(m.cost,available.filter((_,j)=>skip!==j),cache).p));
+            v=0.8*v+0.2*grade(m,first);
+          }
+          return {i,v};
+        });
+        const selected=keep?keep[s].map(i=>rated[i]):rated.sort((x,y)=>y.v-x.v).slice(0,4);
+        if(puzzleMode) playable+=selected.filter(x=>x.v>0).length;
+        score+=selected.reduce((sum,x)=>sum+x.v,0);
+        return selected.map(x=>x.i);
+      });
+      if(!best || playable>best.playable || (playable===best.playable && score>best.score+1e-7))
+        best={score,playable,dice:dice.map(row=>row.slice()),hands};
+    }
+    // 各色を優先した並べ方と分散・集中の両方を試してから、同じ形の部品を局所交換する。
+    const weights=Object.fromEntries(colors.map(t=>[t,used.reduce((v,m)=>v+copies(m.cost,t),0)]));
+    for(const priority of ['',...colors]) {
+      const weight=face=>[...face].reduce((v,t)=>v+(t===priority?100:0)+(weights[t]||0),0);
+      const ranked=parts.map(row=>row.slice().sort((x,y)=>weight(y)-weight(x)));
+      for(let layout=0;layout<4;layout++) {
+        const dice=Array.from({length:count},()=>[]);
+        ranked.forEach((row,g)=>{
+          const repeats=g<2?1:2;
+          for(let i=0;i<count*repeats;i++) {
+            let d=layout===1?Math.floor(i/repeats):i%count;
+            if(layout===2 && g%2) d=count-1-d;
+            if(layout===3) d=(d+g)%count;
+            dice[d].push(row[i]);
+          }
+        });
+        evaluate(dice);
+      }
+    }
+    for(let pass=0;pass<3;pass++) {
+      const old=best, dice=old.dice.map(row=>row.slice()), free=spare(cfg,dice);
+      for(let d=0;d<count;d++) for(let f=0;f<6;f++) {
+        const face=dice[d][f];
+        if(f>=3 && slots[f]===slots[f-1] && face===dice[d][f-1]) continue;
+        for(const other of new Set(free[slots[f]])) {
+          if(other===face) continue;
+          dice[d][f]=other;
+          evaluate(dice);
+          dice[d][f]=face;
+        }
+        for(let j=d+1;j<count;j++) for(let h=0;h<6;h++) {
+          if(slots[h]!==slots[f] || dice[j][h]===face) continue;
+          [dice[d][f],dice[j][h]]=[dice[j][h],face];
+          evaluate(dice);
+          [dice[d][f],dice[j][h]]=[face,dice[d][f]];
+        }
+      }
+      if(best===old) break;
+    }
+    const plan={cfg,dice:best.dice,hands:best.hands};
+    if(!valid(plan)) throw Error('構成を確認してください');
+    return plan;
+  }
+
+  // 実物の対戦用メモ。実際の出目・追加効果・HPは使う人が判定して記録する。
+  function reminder(name) {
+    if(recoil[name]) return `自分への${recoil[name]}も確認`;
+    if(recover[name]) return `回復${recover[name]}を確認`;
+    if(shield[name]) return `軽減${shield[name]}を確認`;
+    if(['もえつきる','そらをとぶ','きあいだま','フレアテール'].includes(name)) return '向きによる失敗に注意';
+    return ({'エレキラッシュ':'弱点なし・くり返しを確認','リフレクション':'直前の相手のカードを確認',
+      '10まんボルト':'次の個数を確認','やどりぎのタネ':'両方の個数を確認','あまえる':'相手の個数を確認',
+      'へんげぎり':'チップの変更に注意','ほりかえす':'振り直しに注意','ジュエルフラッシュ':'振り直しに注意',
+      'みずしゅりけん':'向きを3回確認','ボルトラッシュ':'向きを3回確認','ハリケーンテール':'向きを3回確認',
+      'ダブルサンダー':'向きを2回確認','ダブルランチャー':'向きを2回確認','ぶんしんのじゅつ':'向きを2回確認',
+      '進化チャンス！':'専用のサイコロ・続きの番を確認','ハイドロアンガー':'残りHPを確認',
+      'ふわふわひこう':'確定した向きを確認','パワフルスチール':'先攻初回の加算に注意'})[name]||'向きと効果はカードで確認';
+  }
+  const maximum=stage=>120+30*stage;
+  function fresh(first) {
+    return {turn:first,number:1,hp:[120,120],stage:[0,0],previous:['','']};
+  }
+  function winner(hp) {
+    if(hp.every(x=>x===0)) return 'unknown';
+    if(hp[0]===0) return 1;
+    if(hp[1]===0) return 0;
+    return null;
+  }
+  function rowsFor(plan,stage) {
+    const list=shelves(plan.cfg)[stage];
+    return plan.hands[stage].map(i=>list[i]);
+  }
+  function choices(n,count,start=0) {
+    if(!count) return [[]];
+    const out=[];
+    for(let i=start;i<=n-count;i++) for(const tail of choices(n,count-1,i+1)) out.push([i,...tail]);
+    return out;
+  }
+  function tips(plans,entry,options={}) {
+    if(winner(entry.hp)!==null) return [];
+    const p=entry.turn, other=1-p, stage=entry.stage[p], n=3+stage;
+    const count=options.count??(entry.number===1?2:n);
+    if(!Number.isInteger(count)||count<0||count>7) throw Error('個数を確認してください');
+    const groups=count<=n?choices(n,count):choices(n,count-n).map(g=>[...Array(n).keys(),...g]);
+    const plan=plans[p], weak=kits[plans[other].cfg.id].weak;
+    const hp=entry.hp[p], targetHp=entry.hp[other];
+    return rowsFor(plan,stage).map((m,i)=>{
+      const blocked=m.name===entry.previous[p]?'前の番':options.skip?.includes(i)?'使えない':'';
+      const evo=m.cost==='進';
+      let chance={hit:0,total:1,p:0}, which=[];
+      for(const ids of groups) {
+        const test=odds(m.cost,ids.map(j=>plan.dice[j]));
+        if(!which.length||test.p>chance.p) {chance=test;which=ids}
+      }
+      if(evo) which=[];
+      const boost=(m.value && m.type===weak && m.name!=='エレキラッシュ')?20:0;
+      const attack=m.value?Math.max(0,m.value+boost-(options.guard||0)):0;
+      const danger=recoil[m.name]||0;
+      const help=Math.min(recover[m.name]||0,maximum(stage)-hp);
+      const defense=shield[m.name]||0;
+      const finish=attack>=targetHp && hp>danger;
+      const potential=(evo?32:0)+Math.min(attack,targetHp)+help+defense*0.6+5-danger*0.65;
+      const score=blocked?-Infinity:(finish?200:0)*chance.p+chance.p*potential;
+      return {i,m,blocked,which,chance,boost,score,finish,help};
+    });
+  }
+  function advice(rows) {
+    const use=rows.filter(r=>!r.blocked);
+    if(!use.length) return null;
+    return use.sort((a,b)=>b.score-a.score||b.chance.p-a.chance.p)[0];
+  }
+  function record(plans,before,options,form) {
+    const p=before.turn;
+    const chosen=tips(plans,before,options).find(r=>r.i===form.choice&&!r.blocked);
+    if(!chosen || ![0,1].includes(form.next) || form.hp.length!==2 || form.stage.length!==2) throw Error('記入内容を確認してください');
+    for(let j=0;j<2;j++) {
+      if(!Number.isInteger(form.stage[j]) || !plans[j].hands[form.stage[j]]) throw Error('段階を確認してください');
+      const h=form.hp[j];
+      if(!Number.isInteger(h) || h%10 || h<0 || h>maximum(form.stage[j])) throw Error('残りHPを確認してください');
+    }
+    const previous=before.previous.slice();
+    previous[p]=chosen.m.name;
+    return {turn:form.next,number:before.number+1,stage:form.stage.slice(),hp:form.hp.slice(),previous};
+  }
+
+  // 独自の出目パズル。手元の組み合わせから数値だけを渡す。キャラクターや向きは使わない。
+  // ダイス1個を一つの束として扱い、複数の行でダイスを共有しない割り当てを探す。
+  function tiles(plan) {
+    return rowsFor(plan,0).map(m=>({
+      name:m.name,cost:m.cost,value:m.value,type:m.type,
+      heal:recover[m.name]||0,guard:shield[m.name]||0,loss:recoil[m.name]||0,
+      noBoost:m.name==='エレキラッシュ'
+    }));
+  }
+  function useful(m) {return !!(m.value||shield[m.name]||recover[m.name])}
+  function checkPuzzle(plan) {
+    if(!valid(plan)) return '組み合わせを見直してね。';
+    if(plan.dice.length!==3) return '進化セットは実物用です。スタートかたんけんをえらんでね。';
+    if(!tiles(plan).some(m=>m.value>0 && m.loss<120 && odds(m.cost,plan.dice).hit>0)) return 'このダイスでは攻撃が届きません。ワザかダイスを変えてね。';
+    return '';
+  }
+  function puzzleStart(plans,first) {
+    if(plans.length!==2 || ![0,1].includes(first)) throw Error('2人分の設定と先攻を確認してください');
+    const error=plans.map(checkPuzzle).find(Boolean);
+    if(error) throw Error(error);
+    return {turn:first,number:1,hp:[120,120],guards:[0,0],done:null,faces:null,
+      hands:plans.map(tiles),dice:plans.map(x=>x.dice),weak:plans.map(x=>kits[x.cfg.id].weak)};
+  }
+  function puzzleRoll(state,manual,random=Math.random) {
+    if(state.done!==null||state.faces) throw Error('振るのは1回だけです');
+    const dice=state.dice[state.turn];
+    const faces=manual||dice.map(d=>d[Math.floor(random()*6)]);
+    if(faces.length!==3 || !dice.every((d,j)=>d.includes(faces[j]))) throw Error('出目が合いません');
+    return {...state,faces:faces.slice()};
+  }
+  function allocations(state) {
+    const result=new Map();
+    if(!state.faces||state.done!==null) return result;
+    const moves=state.hands[state.turn];
+    const fits=moves.map(m=>{
+      const sets=[];
+      if(!useful(m)) return sets;
+      for(let mask=1;mask<8;mask++){
+        if(sets.some(x=>(x&mask)===x)) continue;
+        if(enough(m.cost,state.faces.filter((_,j)=>mask&(1<<j)))) sets.push(mask);
+      }
+      return sets;
+    });
+    function assign(index,mask,taken,parts) {
+      if(index===4) {
+        const used=parts.reduce((sum,b)=>sum+b.toString(2).replaceAll('0','').length,0);
+        if(!result.has(mask)||result.get(mask).used>used) result.set(mask,{mask,used,parts});
+        return;
+      }
+      assign(index+1,mask,taken,[...parts,0]);
+      for(const group of fits[index]) if(!(group&taken)) assign(index+1,mask|(1<<index),taken|group,[...parts,group]);
+    }
+    assign(0,0,0,[]);
+    return result;
+  }
+  function tally(state,mask) {
+    const p=state.turn,q=1-p,hp=state.hp,selected=state.hands[p].filter((_,i)=>mask&(1<<i));
+    let raw=0,bonus=0,loss=0,heal=0,guard=0;
+    for(const m of selected) {
+      raw+=m.value;
+      if(m.value && !m.noBoost && m.type===state.weak[q]) bonus+=20;
+      loss+=m.loss;heal+=m.heal;guard+=m.guard;
+    }
+    const blocked=Math.min(raw+bonus,state.guards[q]);
+    const damage=raw+bonus-blocked;
+    const nextHp=hp.slice();
+    nextHp[p]=Math.max(0,Math.min(120,hp[p]+heal)-loss);
+    nextHp[q]=Math.max(0,hp[q]-damage);
+    return {selected,raw,bonus,loss,guard,heal:Math.min(120-hp[p],heal),blocked,damage,nextHp};
+  }
+  function autoPick(state,ways=allocations(state)) {
+    let best=-1e6,chosen=0;
+    if(!state.faces||state.done!==null) return null;
+    const p=state.turn,q=1-p;
+    for(const mask of ways.keys()){
+      if(!mask) continue;
+      const x=tally(state,mask);
+      const value= (x.nextHp[q]===0?2000:0)-(x.nextHp[p]===0?3000:0)+
+        Math.min(x.damage,state.hp[q])+x.heal-x.loss+x.guard*(state.hp[p]<=30?1.1:0.55);
+      if(value>best){best=value;chosen=mask}
+    }
+    return chosen;
+  }
+  function settle(state,mask) {
+    const ways=allocations(state);
+    if(!ways.has(mask)||(!mask&&ways.size>1)) throw Error('ダイスを分けて使える組をえらんでね');
+    const p=state.turn,x=tally(state,mask);
+    const guards=[0,0];guards[p]=x.guard;
+    const done=winner(x.nextHp)??(state.number>=120?'limit':null);
+    return {state:{...state,hp:x.nextHp,turn:1-p,number:state.number+1,guards,done,faces:null},
+      line:{...x,turn:p,number:state.number,faces:state.faces,parts:ways.get(mask).parts}};
+  }
+  const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles};
+
+  return {kits,puzzle,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
+    maximum,fresh,rowsFor,tips,advice,record,reminder,winner};
+})();
+</script>
+<script>
+'use strict';
+(() => {
+
+  const {kits,slots,setting,shelves,stock,spare,valid,odds,rowsFor,maximum,tips,advice,winner,puzzle}=Notebook;
+  let digital=true,byHand=false,game=null;
+  const recommend=(cfg,keep)=>Notebook.recommend(cfg,keep,digital);
+  const $=selector=>document.querySelector(selector);
+  const app=$('#app'), sheet=$('#sheet'), notice=$('#notice');
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  const percent=p=>(100*p).toFixed(1).replace(/\.0$/,'')+'%';
+  const toggle=b=>b?' selected':'';
+  const off=b=>b?' disabled':'';
+  const on=b=>b?' checked':'';
+  const icon=(path,size=20)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  const symbols={
+    arrow:icon('<path d="M4 12h16m-6-6 6 6-6 6"/>'),
+    back:icon('<path d="M20 12H4m6-6-6 6 6 6"/>'),
+    edit:icon('<path d="M4 8v12h16v-7M8 16l1-4L19 2l3 3-10 10-4 1ZM16 5l3 3"/>',18),
+    cross:icon('<path d="m6 6 12 12M18 6 6 18"/>',22),
+    help:icon('<circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.7 2.7 0 1 1 4 2.4c-1 .5-1.3 1-1.3 2M12 17v-.1"/>'),
+    undo:icon('<path d="M4 10h10a6 6 0 1 1 0 12h-3M10 4l-6 6 6 6"/>',17),
+    robot:icon('<rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 6V2m-1 0h2M8 11v2m8-2v2m-6 3h4M1 11v4m22-4v4"/>'),
+    pair:icon('<circle cx="8" cy="8" r="4"/><path d="M1 20a7 7 0 0 1 14 0m0-16a4 4 0 0 1 0 8m2 2a7 7 0 0 1 6 6"/>'),
+    check:icon('<path d="m5 13 4 4L20 6"/>',18),
+    dice:icon('<rect x="3" y="3" width="18" height="18" rx="4" transform="rotate(-10 12 12)"/><path d="M7.4 8.8h.1M12 12h.1m4.3 3.2h.1" stroke-width="3"/>'),
+    star:icon('<path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#ffdc67"/>',18),
+    down:icon('<path d="m5 9 7 7 7-7"/>',17)
+  };
+  // 小さな立方体はサイコロの識別用。商品やカードの図版は使わない。
+  function cube(color,n=3) {
+    const pips=[[[17,31]],[[12,25],[22,37]],[[12,25],[17,31],[22,37]],[[12,25],[22,29],[12,33],[22,37]],[[11,24],[23,29],[11,33],[23,38],[17,31]]][n-1];
+    return `<svg class="cube" viewBox="0 0 58 56" aria-hidden="true"><g stroke="#23384b" stroke-width="2.6" stroke-linejoin="round">
+      <path fill="${color}" d="M5 17Q5 14 9 12L26 4Q29 2 33 4L50 12Q53 14 53 17V38Q53 41 50 42.5L32 51Q29 53 26 51L8 42.5Q5 41 5 38Z"/>
+      <path fill="white" opacity=".45" stroke="none" d="M7 15 29 4 51 15 29 25Z"/><path fill="#142e47" opacity=".15" stroke="none" d="M29 26 52 15v25L29 52Z"/>
+      <path d="M6 15 29 26 52 15M29 26v26" fill="none"/>
+      </g><g fill="#23384b"><ellipse cx="29" cy="15" rx="4.8" ry="2.6"/>
+      ${pips.map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.3" ry="2.8" transform="rotate(-22 ${x} ${y})"/>`).join('')}
+      <ellipse cx="37" cy="36" rx="2.4" ry="3"/><ellipse cx="45" cy="26" rx="2.4" ry="3"/></g></svg>`;
+  }
+  const tones=['#63daca','#ff9e75'];
+  const colors={草:'#b8eb99',炎:'#ffad8d',水:'#a4dcff',雷:'#ffdb58',超:'#d5c2fa',闘:'#efb18c',悪:'#ced3e6',鋼:'#bdcddd',空:'#abebef',無:'#fff',竜:'#ffc89a',進:'#c6ef8e'};
+  const readings={草:'くさ',炎:'ほのお',水:'みず',雷:'かみなり',超:'ちょう',闘:'とう',悪:'あく',鋼:'はがね',空:'そら',竜:'ドラゴン',無:'むしょく',進:'しんか'};
+  function pip(face) {
+    return `<span class="pip${face.length>1?' twin':''}" title="${[...face].map(t=>readings[t]).join('＋')}">${[...face].map(t=>`<span style="background:${colors[t]}">${t}</span>`).join('')}</span>`;
+  }
+  function cost(m) {
+    const keys=[...new Set(m.cost)];
+    return `<span class="cost">${keys.map(t=>{const k=m.cost.split(t).length-1;return pip(t)+(k>1?'×'+k:'')}).join(' ')}</span>`;
+  }
+  const title=k=>`${k.group}${k.base?'':' '+k.id.slice(1)}　${k.name}`;
+  const products=Object.values(kits);
+  const productOptions=id=>[...new Set(products.map(k=>k.group))].map(group=>
+    `<optgroup label="${group}">${products.filter(k=>k.group===group).map(k=>`<option value="${k.id}"${toggle(k.id===id)}>${title(k)}</option>`).join('')}</optgroup>`).join('');
+  const side=i=>i===0?'1P':mode==='cpu'?'CPU':'2P';
+  const playerName=(p,s=0)=>kits[p.cfg.id].steps?.[s]||kits[p.cfg.id].name;
+  const sides=[0,1];
+  const pick=(key,active,items,cls='')=>`<div class="switch ${cls}">${items.map(([v,label])=>`<button data-act="${key}" data-key="${v}" aria-pressed="${v===active}">${label}</button>`).join('')}</div>`;
+  const stageTabs=(p,s,key)=>kits[p.cfg.id].steps?pick(key,s,kits[p.cfg.id].steps.map((x,j)=>[j,x]),'stages'):'';
+  const noteFor=p=>{
+    const c=p.cfg, k=kits[c.id], more=Object.values(c.extras).reduce((x,y)=>x+y,0);
+    return (k.base?`${c.box==='AB'?'A＋B':c.box} と ${kits[c.base].name}のセット`:
+      k.steps?'進化に合わせて 3 → 4 → 5 個':c.promo?'配布カードも使用':'この箱の部品だけ')+(more?` ＋ 部品${more}組`:'');
+  };
+  function explainOdds(o) {
+    return `<span class="odds" title="${o.total}通りのうち${o.hit}通り">${percent(o.p)}</span>`;
+  }
+  let mode='cpu',first='draw',plans=[recommend(setting('S04')),recommend(setting('S05'))],mobile=0;
+  let entry=null,log=[],opts,choice,edit,trial,section,openSlot,stage,noticeTimer;
+  function say(text) {
+    notice.textContent=text;
+    clearTimeout(noticeTimer);
+    noticeTimer=setTimeout(()=>{notice.textContent=''},2800);
+  }
+  $('#top').innerHTML=`<div class="brand"><span class="logo">${cube('#ffcf50',3)}</span><div><h1>ダイス作戦ノート</h1><small>プラコロ用　・　非公式</small></div></div>
+    <div class="switch pages"><button data-act="page" data-key="digital" aria-pressed="true">画面で対戦</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="help" data-act="help">${symbols.help}使い方</button>`;
+  function moveSummary(m,dice) {
+    const o=odds(m.cost,dice);
+    const manual=digital && !puzzle.useful(m);
+    return `<div class="move-summary">${cost(m)}<b>${m.name}${manual?'<small>　実物用</small>':''}</b><span class="track"><span style="width:${o.p*100}%"></span></span>${explainOdds(o)}</div>`;
+  }
+  function readyCard(p,i) {
+    const k=kits[p.cfg.id];
+    const usable=rowsFor(p,0).filter(m=>puzzle.useful(m)&&odds(m.cost,p.dice).hit).length;
+    return `<article class="panel side${i} prep ${mobile===i?'show':''}">
+      <div class="paneltop"><span class="flag">${side(i)}</span><b>${i===1&&mode==='cpu'?(digital?'コンピューター':'CPUが提案する側'):i?'ふたりめ':'ひとりめ'}</b>
+      <button class="text" data-act="edit" data-key="${i}">${symbols.edit}組みかえ</button></div>
+      <div class="identity"><div class="bigcube">${cube(tones[i],i?2:3)}</div><div class="grow">
+        <label class="chooser"><select class="product" aria-label="${side(i)}の商品" data-input="product" data-key="${i}">${productOptions(k.id)}</select><span>${symbols.down}</span></label>
+        <div class="sub">${noteFor(p)}</div>
+      </div></div>
+      <div class="summary-title"><strong>ワザ 4枚</strong><small>${k.steps?'進化前 ・ ':''}エネがそろう確率</small></div>
+      ${rowsFor(p,0).map(m=>moveSummary(m,p.dice.slice(0,3))).join('')}
+      ${digital&&!k.steps&&usable<4?`<p class="warning">この組み合わせで出せるワザは${usable}枚です。「組みかえ」でワザや手持ちを見直せます。</p>`:''}
+      <button class="dice-link" data-act="dice" data-key="${i}">${symbols.dice}ダイス${p.dice.length}個を見る・試す${symbols.arrow}</button>
+    </article>`;
+  }
+  function setup() {
+    entry=null;game=null;
+    document.querySelectorAll('.pages button').forEach(b=>b.setAttribute('aria-pressed',String(digital===(b.dataset.key==='digital'))));
+    const issue=digital?plans.map((p,i)=>puzzle.check(p)?side(i)+'　'+puzzle.check(p):'').filter(Boolean):[];
+    app.innerHTML=`<section class="intro"><div><h2>${digital?'出目パズル対戦 <small class="variant">独自ルール</small>':'実物で対戦を記録'}</h2><p>${digital?'振ったダイスを分けて、いくつのワザを出せるかな？':'手元のセットをえらぼう。おすすめから始められるよ。'}</p></div>
+      ${pick('mode',mode,[['cpu',symbols.robot+(digital?'CPUと対戦':'CPUに相談')],['pair',symbols.pair+(digital?'ふたりで対戦':'ふたりで記録')]],'modes')}</section>
+      ${pick('mobile',mobile,plans.map((p,i)=>[i,side(i)+'　'+playerName(p)]),'mobilepick')}
+      <div class="pair">${plans.map(readyCard).join('')}</div>
+      ${issue.map(msg=>`<p class="warning">${msg}</p>`).join('')}
+      <section class="startbar"><div class="order"><b>先攻</b>${pick('first',first,[['draw','くじびき'],['0','1P'],['1',side(1)]])}</div>
+        ${digital?`<label class="realcheck"><input type="checkbox" data-input="byHand"${on(byHand)}>実物の出目を入力</label>`:''}
+        <button class="primary" data-act="start"${off(issue.length)}>${digital?'対戦スタート':'対戦を記録する'} ${symbols.arrow}</button></section>
+      <p class="fine">${digital?'実在のダイスとカードの数値で遊ぶ独自ルールです。キャラコロの向きや進化は使いません。':'実物のカードとコロを使う記録帳です。'+(mode==='cpu'?'CPU側はワザを提案します。':'ひとつの画面を交代で使います。')}<br class="mobilebr">数値は通常3個でのエネルギーの確率です。</p>
+      <button class="ref text" data-act="sources">資料・計算のしかた</button>`;
+  }
+
+  function showSheet(heading,content,foot='',same=false) {
+    const pos=same?$('.scroll')?.scrollTop||0:0;
+    const active=document.activeElement;
+    const selector=same&&sheet.contains(active)?(active.dataset.act?`[data-act="${active.dataset.act}"][data-key="${active.dataset.key??''}"]`:
+      active.dataset.input?`[data-input="${active.dataset.input}"]`:null):null;
+    sheet.innerHTML=`<div class="cap"><h2 id="sheetTitle">${heading}</h2><button class="close" data-act="close" aria-label="とじる">${symbols.cross}</button></div><div class="scroll">${content}</div>${foot?`<div class="foot">${foot}</div>`:''}`;
+    if(!sheet.open) sheet.showModal();
+    if(selector) sheet.querySelector(selector)?.focus({preventScroll:true});
+    $('.scroll').scrollTop=pos;
+  }
+  const footer=(label,act)=>`<button class="quiet" data-act="close">やめる</button><button class="primary" data-act="${act}">${label}${symbols.check}</button>`;
+  function editor(i,tab) {
+    edit={p:clone(plans[i]),i};
+    stage=0;section=tab;openSlot=trial=null;
+    renderEditor();
+  }
+  const names=['凸','凹','丸 1','丸 2','四角 1','四角 2'];
+  function diceRows(dice,touch=false) {
+    return `<div class="faces"><div class="faceRow hints"><span></span>${names.map(x=>`<small>${x}</small>`).join('')}</div>
+      ${dice.map((die,d)=>`<div class="faceRow"><b>${d+1}</b>${die.map((f,j)=>touch?
+        `<button data-act="slot" aria-label="${d+1}個目 ${names[j]} ${f}" data-key="${d}.${j}">${pip(f)}</button>`:`<div>${pip(f)}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  function slotPicker() {
+    const {p}=edit,[d,j]=openSlot,face=p.dice[d][j],g=slots[j];
+    const free=spare(p.cfg,p.dice)[g];
+    const other=p.dice.flatMap((die,r)=>die.map((f,q)=>slots[q]===g && f!==face?
+      `<button data-act="swap" data-key="${r}.${q}">${r+1}個目・${names[q]}${pip(f)}</button>`:'')).join('');
+    showSheet(`${d+1}個目　${names[j]} の面`,`
+      <h3>いまの面　${pip(face)}</h3>
+      <h3>余った部品と取りかえる</h3>
+      <div class="bits">${[...new Set(free)].map(f=>`<button data-act="spare" data-key="${f}"${off(face===f)}>${pip(f)} ×${free.filter(x=>x===f).length}</button>`).join('')||'<p>この形はすべて使用中です。</p>'}</div>
+      <h3>ほかの面と入れかえる</h3>
+      <div class="bits">${other||'<p>同じ面がそろっています。</p>'}</div>
+      <p>手持ちの中から、同じ形の部品を使います。</p>`,`<button class="quiet" data-act="backslot">${symbols.back}ダイスにもどる</button>`);
+  }
+  function stockControls(p) {
+    const {cfg:c}=p, k=kits[c.id];
+    let base='';
+    if(k.base) {
+      base=`<h3>持っている5枚はどっち？</h3>
+        ${pick('pack',c.box,[['A','A'],['B','B'],['AB','両方']])}
+        <p>A は「${k.a[1].name}」、B は「${k.b[1].name}」が目印。両方ならチップも2組です。</p>
+        <label class="field">本体が入ったスタートセット<select data-input="base">${products.filter(t=>t.promo).map(t=>`<option value="${t.id}"${toggle(t.id===c.base)}>${title(t)}</option>`).join('')}</select></label>`;
+    } else if(k.promo) {
+      base=`<label class="check"><input type="checkbox" data-input="promo"${on(c.promo)}>配布の「${k.promo.name}」を持っている</label>`;
+    } else base=`<p>この進化セットのカードを使います。3個から始めて、進化のたびに次のダイスを1個足します。</p>`;
+    return `${base}<h3>部品を足す</h3>
+      <p>追加で持っている本体・チップだけを数えます。上のセットの分は計算済みです。</p>
+      <div class="addrow"><select id="addition" aria-label="追加する部品の商品">${productOptions(c.id)}</select><button class="quiet" data-act="plus">＋ 1組</button></div>
+      ${Object.entries(c.extras).map(([id,n])=>`<div class="addrow">${title(kits[id])} × ${n}<button data-act="minus" data-key="${id}">− 1組</button></div>`).join('')}
+      <p>たんけんは中身1つで1組。追加は各5組までです。部品やカードを変えるとおすすめを計算し直します。</p>`;
+  }
+  function renderEditor(same=false) {
+    const {p,i}=edit, {cfg,dice,hands}=p;
+    const sel=hands[stage], hand=shelves(cfg)[stage], visible=dice.slice(0,3+stage);
+    const correct=valid(p);
+    let content=pick('tab',section,[['cards','ワザ'],['dice','ダイス'],['sample','試し振り'],['stock','手持ち']],'tabs');
+    if(section!=='stock'&&section!=='dice') content+=stageTabs(p,stage,'stage');
+    if(section==='stock') content+=stockControls(p);
+    if(section==='cards') {
+      content+=`<div class="summary-title"><h3>ワザを4枚　${sel.length} / 4</h3><button class="text" data-act="resetPlan">${symbols.star}おすすめに戻す</button></div>
+        <p>${hand.length===4?'この段階は4枚固定です。':'はずしたいワザをタップして、別の1枚をえらぼう。'}数値は${visible.length}個でエネがそろう確率です。</p>
+        <div class="list">${hand.map((m,j)=>{
+          const checked=sel.includes(j), o=odds(m.cost,visible);
+          return `<button class="checkmove" data-act="pick" data-key="${j}" aria-pressed="${checked}"${off(hand.length===4||(!checked&&sel.length>=4))}>
+            <span class="tick">${checked?symbols.check:''}</span><span class="grow"><b>${m.name}</b><small>${m.cost==='進'?'進化サイコロ':digital&&!puzzle.useful(m)?'実物ノートのみ':`${m.type}タイプ ・ 基本 ${m.value}`}</small></span>
+            ${cost(m)}<span class="chance">${explainOdds(o)}<small>${o.hit} / ${o.total}</small></span></button>`;
+        }).join('')}</div>
+        <button class="quiet wide" data-act="fit"${off(!correct)}>この4枚でダイスを組み直す</button>`;
+    }
+    if(section==='dice') {
+      content+=`<h3>エネコロ ${dice.length}個</h3><p>${noteFor(p)}。${correct?'面をタップすると、手元の部品と取りかえられます。':'ワザを4枚えらぶと、部品を取りかえられます。'}</p>
+        ${diceRows(dice,correct)}
+        <div class="legend">${Object.keys(readings).filter(t=>t!=='進'&&t!=='竜').map(t=>`<span>${pip(t)}${readings[t]}</span>`).join('')}</div>
+        <p>「空」はそらのエネルギー。「無」はどの色でもOK。四角いチップは2つ分です。</p>
+        <button class="quiet wide" data-act="fit"${off(!correct)}>ワザはそのままでダイスをおすすめに</button>`;
+      if(correct) content+=stageTabs(p,stage,'stage')+`<div class="summary-title"><b>${playerName(p,stage)}の4枚</b><small>${visible.length}個でそろう確率</small></div>`+rowsFor(p,stage).map(m=>moveSummary(m,visible)).join('');
+    }
+    if(section==='sample') content+=testPanel(p,visible);
+    if(!correct) content+='<p class="warning">各段階で4枚えらぶと決定できます。</p>';
+    showSheet(`${side(i)}　${kits[cfg.id].name}`,content,`<button class="quiet" data-act="close">やめる</button>
+      <button class="primary" data-act="save"${off(!correct)}>この組み合わせにする ${symbols.check}</button>`,same);
+  }
+  function testPanel(p,visible) {
+    if(!trial) trial={type:'sample',ids:visible.map((_,i)=>i),values:{}};
+    const {ids,values,type}=trial;
+    const faces=ids.map(i=>values[i]), complete=faces.every(Boolean);
+    return `<h3>出目を調べよう</h3>
+      ${pick('trialtype',type,[['sample','画面で試す'],['real','実物を入力']])}
+      <p>使うダイスをえらんでね。先攻のはじめは2個です。結果は対戦記録には入りません。</p>
+      <div class="bits">${visible.map((_,i)=>`<button data-act="used" aria-pressed="${ids.includes(i)}" data-key="${i}"${off(ids.length===1&&ids.includes(i))}>${i+1}個目</button>`).join('')}</div>
+      <div class="tray">${ids.map(i=>`<div><small>${i+1}個目</small>${values[i]?pip(values[i]):'？'}</div>`).join('')}</div>
+      ${type==='sample'?`<button data-act="sample" class="quiet wide">${symbols.dice}試しに振る</button>`:
+        ids.map(i=>`<div class="manualrow"><b>${i+1}</b>${[...new Set(visible[i])].map(f=>`<button data-act="face" data-key="${i}.${f}" aria-pressed="${values[i]===f}">${pip(f)}</button>`).join('')}</div>`).join('')}
+      <h3>エネのチェック</h3>${p.hands[stage].map(j=>shelves(p.cfg)[stage][j]).map(m=>{
+        const o=odds(m.cost,ids.map(i=>visible[i]));
+        const ok=complete&&Notebook.enough(m.cost,faces);
+        return `<div class="match">${cost(m)}<b>${m.name}</b>${explainOdds(o)}<small class="${ok?'good':''}">${m.cost==='進'?'専用ダイス':!complete?'出目待ち':ok?'そろった':'足りない'}</small></div>`;
+      }).join('')}<p>キャラコロの向きや特殊な効果は実物で確認します。</p>`;
+  }
+
+  let draft, temporary, historyOpen=false;
+  const defOptions=()=>({count:entry.number===1?2:3+entry.stage[entry.turn],skip:[],guard:0});
+  function startBook() {
+    notice.textContent='';
+    log=[];
+    entry=Notebook.fresh(first==='draw'?Math.floor(Math.random()*2):Number(first));
+    opts=defOptions();
+    historyOpen=false;
+    showBook();
+    window.scrollTo(0,0);
+  }
+  function scores(i) {
+    const s=entry.stage[i], hp=entry.hp[i], max=maximum(s);
+    return `<article class="score side${i} ${entry.turn===i && winner(entry.hp)===null?'active':''}">
+      <div class="scorename"><span class="flag">${side(i)}</span><b>${playerName(plans[i],s)}</b></div>
+      <div class="hp"><small>HP</small><strong>${hp}</strong><small> / ${max}</small><span class="weak">弱点 ${pip(kits[plans[i].cfg.id].weak)}</span></div>
+      <div class="meter"><div style="width:${100*hp/max}%"></div></div>
+      <small>前のワザ　${entry.previous[i]||'まだなし'}</small></article>`;
+  }
+  function logTable() {
+    return `<details id="history"${historyOpen?' open':''}><summary>ここまでの記録　${log.length}件</summary>
+      ${log.slice().reverse().map(row=>`<div class="logrow"><small>${row.before.number}</small><span class="flag side${row.before.turn}">${side(row.before.turn)}</span>
+      <div><b>${row.name}</b><small>${row.result}　${row.note}</small></div><b>${row.hp.join(' / ')}</b></div>`).join('')||'<p>まだ記録はありません。</p>'}</details>`;
+  }
+  const isCpu=()=>entry.turn===1&&mode==='cpu';
+  function showBook() {
+    const p=entry.turn, end=winner(entry.hp), cpu=isCpu();
+    const rows=tips(plans,entry,opts), best=advice(rows);
+    const reason=r=>r.chance.p===0?'このダイスではエネがそろいません':r.finish?'基本値と弱点で相手の残りHPに届く候補':r.boost?'弱点をつける候補':r.help?'回復が役立つ候補':'そろいやすさと基本値などを比較';
+    app.innerHTML=`<div class="toolbar">
+      <button class="text" data-act="exit">${symbols.back} 準備に戻る</button>
+      <b>${mode==='cpu'?'CPUに相談':'ふたりで記録'}</b>
+      <button class="text" data-act="undo"${off(!log.length)}>${symbols.undo} 1つ戻す</button></div>
+      <div class="boards">${sides.map(scores).join('')}</div>
+      ${end!==null?`<section class="panel done">
+        <div>${cube('#ffda64',5)}</div>
+        <h2>${end==='unknown'?'両方のHPが0です':side(end)+' の勝ち'}</h2>
+        <p>${end==='unknown'?'同時に0になった場合の勝敗は、ここでは決めません。':`${log.length}件を記録しました。`}</p>
+        <button class="primary" data-act="rematch">同じ構成でもう一度 ${symbols.arrow}</button>
+      </section>`:
+      `<section class="panel current side${p}">
+        <div class="summary-title"><h2><span class="counter">${entry.number}手目</span> ${side(p)} の番</h2><button class="quiet mini" data-act="conditions">効果を入力</button></div>
+        <div class="advice"><b>${cpu?'CPUの提案':'実物のワザを選んでね'}</b>
+        ${cpu&&best?`<strong>${best.m.name}</strong> <small>${reason(best)}</small>`:''}</div>
+        <p>${entry.number===1?'先攻の最初は2個。':''}エネコロ <b>${opts.count}個</b> ${opts.guard?'・軽減 '+opts.guard:''}${opts.skip.length?'・使用禁止 '+opts.skip.length+'枚':''}　<span>確率はエネがそろう目安</span></p>
+        <div class="bookrows">${rows.map(r=>{
+          const {i,m,blocked,chance}=r;
+          return `<button class="bookmove${cpu&&r===best?' favored':''}" data-act="entry" data-key="${i}"${off(!!blocked)}>
+            <span class="grow"><b>${m.name}</b><small>${m.cost==='進'?'進化サイコロ':`基本 ${m.value}${r.boost?' ・ 弱点＋20':''}`}</small></span>
+            ${cost(m)}${blocked?`<small class="block">${blocked}</small>`:explainOdds(chance)}
+            ${!blocked?symbols.arrow:''}</button>`;
+        }).join('')}</div>
+        ${!best?'<p class="warning">候補がありません。手元のカードと「効果を入力」を確認してください。自動で次に進みません。</p>':''}
+        <div class="hintline"><small>${cpu?'提案と違うワザも記録できます。':'ワザを決めてから、実物のコロを振ります。'}</small>
+          <button class="text" data-act="inspect">${symbols.dice}ダイスを確認</button></div>
+      </section>`}
+      ${logTable()}<p class="fine">この画面の記録はページを閉じると消えます。効果と残りHPは実物で確認してください。</p>`;
+    $('#history').ontoggle=e=>{historyOpen=e.target.open};
+  }
+  function effectSettings() {
+    const p=entry.turn,n=3+entry.stage[p];
+    showSheet('この番の条件',`<p>実物のカードで変わったところを入力すると、提案を計算し直します。次の番には持ち越しません。</p>
+      <label class="field">振るエネコロの数<select id="diecount">${Array.from({length:Math.min(7,n+2)+1},(_,i)=>`<option value="${i}"${toggle(i===opts.count)}>${i} 個</option>`).join('')}</select></label>
+      <p>少ないときは最もそろいやすい組を表示。追加時は通常の各ダイスを1回まで振り足す前提です。</p>
+      <label class="field">相手のダメージ軽減<select id="guard">${Array.from({length:19},(_,i)=>`<option${toggle(i*10===opts.guard)}>${i*10}</option>`).join('')}</select></label>
+      <h3>カードの効果で使えないワザ</h3>
+      ${rowsFor(plans[p],entry.stage[p]).map((m,i)=>`<label class="check"><input type="checkbox" value="${i}" name="skip"${on(opts.skip.includes(i))}${off(m.name===entry.previous[p])}>${m.name}${m.name===entry.previous[p]?'（前の番）':''}</label>`).join('')}
+      <p>反射や無効などの個別処理は提案に含めません。</p>`,footer('提案に反映','applyEffects'));
+  }
+  function beginEntry(i) {
+    choice=tips(plans,entry,opts).find(x=>x.i===i&&!x.blocked);
+    if(!choice) return;
+    draft={choice:i,next:1-entry.turn,hp:entry.hp.slice(),stage:entry.stage.slice(),result:'',note:''};
+    formView();
+  }
+  const outcomes=['成功','失敗','その他'];
+  const safe=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  function formView() {
+    const {m,which}=choice;
+    const dice=m.cost==='進'?'進化サイコロ':which.length?`エネコロ ${which.map(j=>j+1).join('・')} 番`:'エネコロ 0 個';
+    showSheet(`${side(entry.turn)}　${m.name}`,`
+      <div class="noteBox">${cost(m)}<strong>${dice}</strong><br>
+      <span>${m.cost==='進'?'進化の印は4面と仮定':`基本 ${m.value}${choice.boost?' ・ 弱点＋20':''}`}　${Notebook.reminder(m.name)}</span></div>
+      <h3>実物を振って、結果を記入</h3>
+      ${pick('result',draft.result,outcomes.map(x=>[x,x]))}
+      <div class="summary-title"><h3>効果をふくめた残りHP</h3><small>実物に合わせてね</small></div>
+      ${sides.map(j=>`<div class="tally side${j}"><span class="flag">${side(j)}</span>
+        <button data-act="adjust" data-key="${j}.-30"${off(draft.hp[j]===0)}>−30</button>
+        <button data-act="adjust" data-key="${j}.-10"${off(draft.hp[j]===0)}>−10</button>
+        <select class="life" aria-label="${side(j)}の残りHP" data-input="hp" data-key="${j}">${Array.from({length:maximum(draft.stage[j])/10+1},(_,v)=>`<option${toggle(v*10===draft.hp[j])}>${v*10}</option>`).join('')}</select>
+        <button data-act="adjust" data-key="${j}.10"${off(draft.hp[j]===maximum(draft.stage[j]))}>＋10</button></div>
+        ${kits[plans[j].cfg.id].steps?`<label class="field">${side(j)}の段階<select data-input="step" data-key="${j}">${kits[plans[j].cfg.id].steps.map((x,v)=>`<option value="${v}"${toggle(draft.stage[j]===v)}>${x}（最大 ${maximum(v)}）</option>`).join('')}</select></label>`:''}`).join('')}
+      ${winner(draft.hp)===null?`<div class="turnline"><b>次の番</b>${pick('next',draft.next,sides.map(j=>[j,side(j)]))}</div>`:'<p class="warning">HPが0になりました。記入した数値を確認してください。</p>'}
+      <input class="memo" type="text" id="memo" maxlength="80" aria-label="記録メモ" placeholder="出目や効果のメモ（任意）" value="${safe(draft.note)}">`,
+      `<button class="quiet" data-act="close">もどる</button><button class="primary" data-act="log"${off(!draft.result)}>記録する ${symbols.check}</button>`,true);
+  }
+  function addRecord() {
+    if(!draft?.result) return;
+    const after=Notebook.record(plans,entry,opts,draft);
+    log.push({before:entry,opts,hp:after.hp.slice(),name:choice.m.name,result:draft.result,note:safe(draft.note)});
+    draft=null;sheet.close();entry=after;opts=defOptions();showBook();window.scrollTo(0,0);
+  }
+
+
+  let picked=0, manual=[], rounds=[], cpuTimer=null;
+  const computer=()=>mode==='cpu'&&game?.turn===1;
+  function puzzleHelp() {
+    showSheet('出目パズルのあそび方',`<div class="reader">
+      <h3>1　画面だけで遊べます</h3>
+      <p>「CPUと対戦」か「ふたりで対戦」をえらび、対戦スタート。おすすめはセットの中から計算します。「組みかえ」でワザやダイスを変えられます。</p>
+      <h3>2　3個の出目を分けよう</h3>
+      <p>振ってから、出せるワザをタップ。別のダイスが残れば、同じ番にもうひとつ選べます。どのダイスを使うかは自動で割り当てます。同じワザは1度まで。もう一度タップするとはずせます。</p>
+      <p>同じ面に2つの文字があったら2個分。別々のワザには分けられません。「空」はそら、「無」はどの色でも使えます。</p>
+      <h3>3　ワザを決めよう</h3>
+      <p>迷ったら「おまかせ」。選んだワザをまとめて決定します。出せなければ交代です。相手のHPを0にしたら勝ち。CPUの番は自動です。ふたりなら交代で同じ画面を使ってね。</p>
+      <h3>このパズルだけのルール</h3>
+      <p>プラコロの実物とは手順も判定も異なります。全員毎回3個で、前の番のワザも使えます。実在のコストと基本値を使い、弱点は対象ごとに20を足します。エレキラッシュは対象外です。</p>
+      <p>表示した回復は最大120まで、反動は回復後に、軽減は次に受ける合計に1回だけ適用します。向き、進化、次の個数変更、反射、振り直し等は使いません。実物用と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
+      <p>実物入力のときは、人の番だけ各ダイスの目を入力します。実物のルールに沿って対戦を記録したいときは「実物ノート」へ。</p></div>`,
+      `<button class="quiet" data-act="sources">資料と確率</button><button class="primary" data-act="close">わかった</button>`);
+  }
+  function confirmEnd(next) {
+    temporary=next;
+    showSheet('対戦をやめますか？','<p>今回の対戦はここで終わります。選んだセットと組み合わせは残ります。</p>',footer('対戦をやめる','confirm'));
+  }
+  function startPuzzle() {
+    notice.textContent='';
+    clearTimeout(cpuTimer);
+    game=puzzle.start(plans,first==='draw'?Math.floor(Math.random()*2):Number(first));
+    rounds=[];picked=0;manual=[];historyOpen=false;
+    playView();window.scrollTo(0,0);runComputer();
+  }
+  function runComputer() {
+    clearTimeout(cpuTimer);
+    if(!game||game.done!==null||!computer()) return;
+    const turn=game;
+    cpuTimer=setTimeout(()=>{
+      if(game!==turn) return;
+      if(sheet.open){runComputer();return}
+      if(!game.faces) {
+        game=puzzle.roll(game);
+        picked=puzzle.autoPick(game);
+        playView();runComputer();
+      } else submitPuzzle();
+    },game.faces?1350:740);
+  }
+  function submitPuzzle() {
+    const next=puzzle.settle(game,picked);
+    rounds.push(next.line);
+    game=next.state;manual=[];picked=0;
+    playView();window.scrollTo(0,0);runComputer();
+  }
+  function brief(row) {
+    const results=[];
+    if(row.raw) results.push(`${row.damage}ダメージ`);
+    if(row.bonus) results.push(`弱点＋${row.bonus}`);
+    if(row.blocked) results.push(`軽減−${row.blocked}`);
+    if(row.heal) results.push(`回復＋${row.heal}`);
+    if(row.loss) results.push(`反動−${row.loss}`);
+    if(row.guard) results.push(`次は${row.guard}軽減`);
+    return results.join(' ・ ')||'ダメージなし';
+  }
+  function lineText(row) {
+    return `<b>${side(row.turn)}　${row.selected.map(m=>m.name).join(' ＋ ')||'そろわず'}</b>　${brief(row)}`;
+  }
+  function puzzleScore(i) {
+    const hp=game.hp[i];
+    return `<div class="score side${i}${game.turn===i&&game.done===null?' active':''}"><div class="hp">
+      <span class="flag">${side(i)}</span><small>HP</small><strong>${hp}</strong>
+      <span class="weak">弱点 ${pip(game.weak[i])}</span></div>
+      <div class="meter"><div style="width:${hp/1.2}%"></div></div>
+      <small>${game.guards[i]?`次に ${game.guards[i]} 軽減`:game.turn===i&&game.done===null?'いまの番':'　'}</small></div>`;
+  }
+  function puzzleButton(m,i,ways,parts) {
+    const bit=1<<i, selected=!!(picked&bit), allowed=ways.has(picked^bit);
+    const effects=[];
+    if(m.value) effects.push(`攻撃 ${m.value}${!m.noBoost&&m.type===game.weak[1-game.turn]?' ＋20':''}`);
+    if(m.loss) effects.push(`反動 ${m.loss}`);
+    if(m.guard) effects.push(`軽減 ${m.guard}`);
+    if(m.heal) effects.push(`回復 ${m.heal}`);
+    const label=!puzzle.useful(m)?'実物用':!game.faces?'':selected?'選択中':allowed?'使える':ways.has(bit)?'重複':'不足';
+    return `<button class="bookmove tile" data-act="playpick" data-key="${i}" aria-pressed="${selected}"${off(!allowed||computer())}>
+      <span class="grow"><b>${m.name}</b><small>${effects.join('　')||'実物ノートのみ'}</small></span>
+      ${cost(m)}<span class="selectlabel">${selected?symbols.check:label}</span></button>`;
+  }
+  function playView() {
+    const p=game.turn, cpu=computer(), faces=game.faces, ways=puzzle.allocations(game);
+    const done=game.done, last=rounds.at(-1), parts=ways.get(picked)?.parts||[];
+    const physical=byHand&&!cpu;
+    const rolled=faces||manual;
+    const empty=ways.size===1;
+    const prompt=cpu?(faces?'CPUがワザをえらんだよ':'CPUが振ります'):!faces?(physical?'出た面を3つ入力しよう':'ダイスを振ろう'):empty?'使えるワザがないよ':picked?brief(puzzle.tally(game,picked)):'ダイスを分けてワザをえらぼう';
+    const endLabel=typeof done==='number'?side(done)+' の勝ち！':done==='limit'?'120手で終了・未決着':'同時に0・未決着';
+    const tray=[0,1,2].map(j=>{
+      const used=parts.findIndex(x=>x&(1<<j));
+      return `<div class="stone ${used>=0?'spent':''}"><span>${rolled[j]?pip(rolled[j]):cube(tones[p],j+1)}</span>
+        <small>${used<0?`${j+1}個目`:game.hands[p][used].name}</small></div>`;
+    }).join('');
+    app.innerHTML=`<div class="play"><div class="toolbar"><button class="text" data-act="playexit">${symbols.back} 準備に戻る</button>
+      <b>出目パズル対戦</b><button class="text" data-act="playinspect">${symbols.dice} ダイスを見る</button></div>
+      <div class="boards">${sides.map(puzzleScore).join('')}</div>
+      ${last?`<div class="recent" aria-live="polite">${lineText(last)}</div>`:''}
+      ${done!==null?`<div class="panel done"><div>${cube('#ffda64',5)}</div><h2>${endLabel}</h2>
+        <p>${rounds.length}手　${game.hp[0]} 対 ${game.hp[1]}</p>
+        <button class="primary" data-act="playagain">同じ構成でもう一度 ${symbols.arrow}</button></div>`:
+        `<section class="panel current side${p}">
+        <div class="summary-title"><h2><span class="counter">${game.number}手目</span> ${side(p)} の番</h2>
+        <span class="rulepin">1個のダイスは1回まで</span></div>
+        <div class="spread">${tray}</div>
+        ${physical&&!faces?game.dice[p].map((d,j)=>`<div class="manualrow"><b>${j+1}</b>${[...new Set(d)].map(f=>`<button data-act="playface" data-key="${j}.${f}" aria-pressed="${manual[j]===f}">${pip(f)}</button>`).join('')}</div>`).join(''):''}
+        <div class="bookrows">${game.hands[p].map((m,i)=>puzzleButton(m,i,ways,parts)).join('')}</div>
+        <div class="commit"><b role="status">${prompt}</b>
+          <div>${cpu?`<span class="robot">${symbols.robot} CPUの番</span>`:!faces?
+            `<button class="primary" data-act="playroll"${off(physical&&manual.filter(Boolean).length!==3)}>${symbols.dice}${physical?'出目を決める':'ダイスを振る'}</button>`:
+            `${empty?'':`<button class="text" data-act="playauto">${symbols.star}おまかせ</button>`}
+            <button class="primary" data-act="playcommit"${off(!picked&&!empty)}>${empty?'交代する':'決定'}${symbols.arrow}</button>`}</div></div>
+        </section>`}
+      <details id="history"${historyOpen?' open':''}><summary>出目とワザ　${rounds.length}手</summary>
+      ${rounds.slice().reverse().map(r=>`<p class="event">${r.number}手目　${r.faces.map(pip).join(' ')}　${lineText(r)}　HP ${r.nextHp.join(' / ')}</p>`).join('')||'<p>ダイスを振って、最初のワザをえらぼう。</p>'}</details>
+      <p class="fine">独自の出目パズルです。実物の向きによる追加効果などは扱いません。</p></div>`;
+    $('#history').ontoggle=e=>{historyOpen=e.target.open};
+  }
+  function gameAction(act,v) {
+    if(!game) return;
+    if(act==='playexit'){
+      if(game.done===null) confirmEnd(setup);else setup();
+      return;
+    }
+    if(act==='playinspect') {
+      showSheet('対戦で使うダイス',game.dice.map((dice,j)=>`<h3>${side(j)}</h3>${diceRows(dice)}`).join(''),
+        '<button class="primary" data-act="close">もどる</button>');return;
+    }
+    if(game.done!==null){if(act==='playagain') startPuzzle();return}
+    if(computer())return;
+    if(act==='playface'&&byHand&&!game.faces) {
+      const [j,f]=v.split('.');manual[j]=f;
+    }
+    if(act==='playroll'&&!game.faces){
+      game=puzzle.roll(game,byHand?manual:null);
+    } else if(act==='playauto'&&game.faces) {
+      picked=puzzle.autoPick(game);
+    } else if(act==='playpick'&&game.faces) {
+      const mask=picked^(1<<Number(v));
+      if(puzzle.allocations(game).has(mask)) picked=mask;
+    } else if(act==='playcommit'&&game.faces) {
+      submitPuzzle();return;
+    }
+    playView();
+  }
+
+  function help() {
+    if(digital){puzzleHelp();return}
+    showSheet('使い方',`<div class="reader"><h3>1　手元の箱をえらぶ</h3><p>実物のプラコロで遊ぶときに使うノートです。対戦にはふたり分のコロとカードを用意してください。</p>
+      <h3>2　ダイスを組む</h3><p>「組みかえ」の「ダイス」で、それぞれの面がわかります。凸と凹が本体、丸と四角はチップ。色と文字を見て組み立てよう。</p>
+      <p>「手持ち」でたんけんのA・B、部品に使うセットや配布カードをえらべます。「試し振り」では、画面または実物でエネのそろい方を調べられます。</p>
+      <h3>3　手元で対戦して記録する</h3><p>「CPUに相談」は、2人目の番で使うワザの候補を提案します。「ふたりで記録」は、1台を交代で使います。</p>
+      <p>ワザを先に決めたら、実物を振ってカードを確認。成功・失敗と実際の残りHPを記録します。追加の番や進化は記録画面で入力します。</p>
+      <p>個数や使用禁止が変わった番は「効果を入力」を使ってね。カード自体の判定は手元で行います。出目からHPを自動で減らす機能はありません。</p>
+      <p>くじびきは同じ確率です。再戦でくじびきを選んでいる場合は引き直します。記録はこのページを開いている間だけ残ります。</p></div>`,
+      `<button class="quiet" data-act="sources">資料・計算のしかた</button><button class="primary" data-act="close">わかった</button>`);
+  }
+  function sources() {
+    showSheet('資料・計算のしかた',`<div class="reader">
+      <p>2026年12月31日確認。画面対戦は独自の出目パズル、実物ノートは構成計算と記録用です。各リンクは外部サイトを開きます。</p>
+      <h3>対象</h3><p>スタート11種、たんけん12種、進化セット3系統。段階を含めた名前は29種。通常のワザ240件（配布11件を含む）と進化用6件です。再録は重複して数えません。</p>
+      <p>画面対戦はスタート・たんけんの23種のうち、基本値などを使えるワザ200件に対応します。向きや相手の技だけで値が決まるもの等は実物用です。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
+      <h3>確率とおすすめ</h3><p>エネコロの各面は独立・等確率。2個は36通り、3個は216通りです。同じ絵柄の面も別々に数え、指定色を確保した残りを無色に充てます。「進」は別のサイコロで4/6とします。キャラコロの出やすさは計算に使いません。</p>
+      <p>画面対戦のおすすめは3個で出せるワザが多い構成を優先。実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
+      <p>実物ノートの提案では前の番の失敗も使用済みと仮定。相手の弱点と残りHPなどを加味します。条件付きの失敗、反射、連続、向き、強制変更などの判定は扱いません。効果や出目を記録してもHPは手動です。チップやダイスが途中で変わる場合、事前の確率はそのままでは使えません。</p>
+      <h3>資料による違い</h3>
+      <p>表記や数値に差があるため、スタート09の本体は凸が鋼・水・雷、凹が闘・空・超、エアカッターは空1と無3、チャージばさみは草2、ぜったいれいどは水4、つじぎりは基本30で計算しました。個別カードの原本とは全件照合できていません。</p>
+      <p>コロ研の説明にある、ふわふわひこうの向き、ジュエルフラッシュの振り足し順、パワフルスチールの先攻初回の扱いは自動判定しません。</p>
+      <h3>照合した資料</h3><ul>
+        <li><a href="https://www.bandaispirits.co.jp/press/2026/260304.php" target="_blank" rel="noreferrer">BANDAI SPIRITS 発表</a> ・ <a href="https://www.bandaispirits.co.jp/products/search/detail.php?grp_id=5325&amp;prd_id=4573102739483000" target="_blank" rel="noreferrer">商品例</a></li>
+        <li><a href="https://koroken.jp/contents/how-to-play/" target="_blank" rel="noreferrer">コロ研のルール早見</a> ・ <a href="https://koroken.jp/battle/" target="_blank" rel="noreferrer">仮定とFAQとの差</a></li>
+        <li><a href="https://kyoganken.sakura.ne.jp/plakoro/index.htm" target="_blank" rel="noreferrer">競技玩具研究所</a> ・ <a href="https://w.atwiki.jp/purakoro/pages/179.html" target="_blank" rel="noreferrer">新プラコロリスト</a></li>
+        <li><a href="https://probanavi.com/chips" target="_blank" rel="noreferrer">プロバナビの部品</a> ・ <a href="https://probanavi.com/waza" target="_blank" rel="noreferrer">ワザ</a></li>
+      </ul><p>公式の遊び方ページは確認時に404でした。カード個別の値には複数の非公式資料を使いました。お手元のカードと最新の公式裁定を優先してください。</p></div>`,
+      `<button class="primary" data-act="close">とじる</button>`);
+  }
+  function replan(cfg) {
+    edit.p=recommend(cfg);
+    stage=0;trial=null;renderEditor(true);
+  }
+  function backToDice() {
+    openSlot=null;trial=null;renderEditor();
+  }
+  function leave(next) {
+    if(!log.length) {next();return}
+    temporary=next;
+    showSheet('今の記録を閉じますか？',`<p>この対戦の記録${log.length}件が消えます。セットの組み合わせは引き継ぎます。</p>`,footer('記録を閉じる','confirm'));
+  }
+  document.addEventListener('input',e=>{if(e.target.id==='memo') draft.note=e.target.value});
+  document.addEventListener('change',e=>{
+    const el=e.target,v=el.value,i=+el.dataset.key;
+    switch(el.dataset.input) {
+      case 'byHand': byHand=el.checked;break;
+      case 'addition': el.nextElementSibling.textContent='＋ 1組';break;
+      case 'product': plans[i]=recommend(setting(v)); setup(); break;
+      case 'promo': replan({...edit.p.cfg,promo:el.checked}); break;
+      case 'base': replan({...edit.p.cfg,base:v}); break;
+      case 'hp': draft.hp[i]=+v;formView();break;
+      case 'step': draft.stage[i]=+v;draft.hp[i]=Math.min(maximum(+v),draft.hp[i]);formView();break;
+    }
+  });
+  sheet.addEventListener('cancel',e=>{if(openSlot){e.preventDefault();backToDice()}});
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('button[data-act]');
+    if(!el||el.disabled) return;
+    const {act,key:v}=el.dataset, i=Number(v);
+    const plan=edit?.p, c=plan?.cfg;
+    if(act.startsWith('play')){gameAction(act,v);return}
+    switch(act) {
+      case 'page':
+        if(digital!==(v==='digital')) {
+          const go=()=>{digital=v==='digital';setup();window.scrollTo(0,0)};
+          if(game && game.done===null) confirmEnd(go);else if(entry)leave(go);else go();
+        } else if(game) gameAction('playexit');else if(entry)leave(setup);
+        break;
+      case 'mode': mode=v;setup();break;
+      case 'first': first=v;setup();break;
+      case 'mobile': mobile=i;setup();break;
+      case 'help': help();break;
+      case 'sources': sources();break;
+      case 'close': if(openSlot) backToDice();else sheet.close();break;
+      case 'edit': editor(i,'cards');break;
+      case 'dice': editor(i,'dice');break;
+      case 'tab': section=v;trial=null;renderEditor();break;
+      case 'stage': stage=i;trial=null;renderEditor(true);break;
+      case 'pick': {
+        const sel=plan.hands[stage],idx=sel.indexOf(i);
+        if(idx>=0) sel.splice(idx,1);else if(sel.length<4) sel.push(i);
+        renderEditor(true);break;
+      }
+      case 'resetPlan': replan(c);break;
+      case 'fit': edit.p=recommend(c,plan.hands);section='dice';trial=null;renderEditor();break;
+      case 'pack': replan({...c,box:v});break;
+      case 'plus': {
+        const id=$('#addition').value, n=c.extras[id]||0;
+        if(n>=5){$('#addition').nextElementSibling.textContent='上限5組';break}
+        c.extras[id]=n+1;replan(c);$('#addition').value=id;break;
+      }
+      case 'minus': if(--c.extras[v]===0) delete c.extras[v];replan(c);break;
+      case 'slot': openSlot=v.split('.').map(Number);slotPicker();break;
+      case 'spare': Notebook.replaceFace(plan,...openSlot,v);backToDice();break;
+      case 'swap': Notebook.swapFaces(plan,...openSlot,...v.split('.').map(Number));backToDice();break;
+      case 'backslot': backToDice();break;
+      case 'trialtype': trial.type=v;trial.values={};renderEditor(true);break;
+      case 'used':
+        trial.ids=trial.ids.includes(i)?trial.ids.filter(j=>j!==i):[...trial.ids,i].sort((a,b)=>a-b);
+        trial.values={};renderEditor(true);break;
+      case 'sample':
+        for(const d of trial.ids) trial.values[d]=plan.dice[d][Math.floor(Math.random()*6)];
+        renderEditor(true);break;
+      case 'face': {const [d,f]=v.split('.');trial.values[d]=f;renderEditor(true);break}
+      case 'save':
+        if(valid(plan)){plans[edit.i]=plan;sheet.close();setup();say('組み合わせを設定しました')}
+        break;
+      case 'start': if(digital)startPuzzle();else startBook();break;
+      case 'exit': leave(()=>{setup();window.scrollTo(0,0)});break;
+      case 'rematch': leave(startBook);break;
+      case 'confirm': sheet.close();temporary();break;
+      case 'undo': {
+        const row=log.pop();
+        if(row){opts=row.opts;entry=row.before;showBook()}
+        break;
+      }
+      case 'conditions': effectSettings();break;
+      case 'applyEffects':
+        opts={count:+$('#diecount').value,guard:+$('#guard').value,skip:[...sheet.querySelectorAll('[name="skip"]:checked')].map(x=>+x.value)};
+        sheet.close();showBook();break;
+      case 'inspect':
+        showSheet('手元のエネコロ',plans.map((p,j)=>`<h3>${side(j)}　${playerName(p,entry.stage[j])}</h3>${diceRows(p.dice.slice(0,3+entry.stage[j]))}`).join(''),'<button class="primary" data-act="close">もどる</button>');break;
+      case 'entry': beginEntry(i);break;
+      case 'result': draft.result=v;formView();break;
+      case 'next': draft.next=i;formView();break;
+      case 'adjust': {
+        const [j,delta]=v.split('.').map(Number);
+        draft.hp[j]=Math.max(0,Math.min(maximum(draft.stage[j]),draft.hp[j]+delta));
+        formView();break;
+      }
+      case 'log': addRecord();break;
+    }
+  });
+  setup();
+})();
+</script>
+</body>
+</html>

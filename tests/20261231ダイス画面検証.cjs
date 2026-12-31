@@ -1,0 +1,227 @@
+
+'use strict';
+// Playwright と Chromium を利用。配信先は 127.0.0.1 の一時ポートだけ。
+let chromium;
+try {
+  ({chromium}=require('playwright'));
+} catch(error) {
+  if (error.code!=='MODULE_NOT_FOUND' || !process.env.NODE_TEST_CONTEXT) throw error;
+  require('node:test').skip('画面検証には別途 Playwright と Chromium が必要です',()=>{});
+}
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const http=require('node:http');
+const {pathToFileURL}=require('node:url');
+const root=path.resolve(__dirname,'..');
+const target='20261231ダイス作戦ノート.html';
+const output=process.argv[2];
+const server=http.createServer((req,res)=>{
+  const file=decodeURIComponent(req.url.split('?')[0]).replace(/^\/games\//,'')||'index.html';
+  if(file!=='index.html'&&file!==target&&!/^assets\/[a-z.]+$/.test(file)){res.writeHead(404).end();return}
+  const type={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.html':'text/html'}[path.extname(file)];
+  try{const data=readFileSync(path.join(root,file));res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});res.end(data)}
+  catch{res.writeHead(404).end()}
+});
+async function run(){
+  const browser=await chromium.launch({headless:true});
+  const errors=[];
+  try{
+    await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+    const url=`http://127.0.0.1:${server.address().port}/games/`;
+    async function page(width,height,seed=22) {
+      const p=await browser.newPage({viewport:{width,height},hasTouch:true,locale:'ja-JP',isMobile:width<=1024});
+      p.setDefaultTimeout(6500);
+      p.on('pageerror',e=>errors.push(e.message));
+      await p.route('**/*',route=>{
+        const u=route.request().url();
+        if(u.startsWith(url)||u.startsWith('file:'))return route.continue();
+        if(!u.endsWith('/favicon.ico'))errors.push('外部通信 '+u);
+        return route.abort();
+      });
+      await p.addInitScript(seed=>{
+        let n=seed;
+        Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+      },seed);
+      return p;
+    }
+    const button=(p,act,k)=>p.locator(`[data-act="${act}"]${k===undefined?'':`[data-key="${k}"]`}`).first();
+    const tap=(p,act,k)=>button(p,act,k).tap();
+    async function checkWidth(p,step) {
+      const sizes=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,
+        ...Array.from(document.querySelectorAll('dialog[open] .scroll')).map(e=>e.scrollWidth-e.clientWidth)]);
+      assert.ok(sizes[0]<=sizes[1]+1 && sizes.slice(2).every(n=>n<2),step+JSON.stringify(sizes));
+    }
+    const snap=async(p,what,fullPage=true)=>{
+      await checkWidth(p,what);
+      if(output)await p.screenshot({path:path.join(output,'20261231'+what+'.png'),fullPage});
+    };
+    async function home(p,save) {
+      await p.goto(url);
+      assert.equal(await p.locator('.game-card').count(),20);
+      await p.locator('[data-category="board"]').tap();
+      assert.equal(await p.locator('.game-card').count(),6);
+      await p.locator('#search').fill('ぷらころ');
+      assert.equal(await p.locator('.game-card').count(),1);
+      await p.locator('[data-favorite="dicebook"]').tap();
+      assert.equal(await p.locator('#favorite-count').textContent(),'1');
+      if(save){await p.locator('#game-grid').scrollIntoViewIfNeeded();await snap(p,'ホーム検索',false)}
+      await p.locator('.game-title').tap();
+      await button(p,'start').waitFor();
+      assert.equal(decodeURIComponent(p.url()),url+target);
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('original-games:recent'))[0]),'dicebook');
+    }
+    async function digital(name,width,height,kind,first,seed) {
+      const p=await page(width,height,seed);
+      await home(p,name==='PC');
+      if(kind==='pair')await tap(p,'mode','pair');
+      if(first!==null)await tap(p,'first',first);
+      await snap(p,name+'準備');
+      await tap(p,'start');
+      let turns=0;
+      while(turns<120) {
+        await p.locator('[data-act=playroll], [data-act=playagain]').first().waitFor();
+        if(await button(p,'playagain').count())break;
+        await tap(p,'playroll');
+        if(await button(p,'playauto').count()) {
+          if(turns===0) {
+            const pickable=p.locator('[data-act=playpick]:enabled').first();
+            await pickable.tap();
+            assert.equal(await p.locator('[data-act=playpick][aria-pressed=true]').count(),1);
+          }
+          await tap(p,'playauto');
+        }
+        if(turns===0)await snap(p,name+'出目');
+        if(turns===2)await snap(p,name+'対戦');
+        await tap(p,'playcommit');
+        if(kind==='cpu'&&turns===0&&await p.locator('.robot').count()){
+          await p.locator('.play .side1.current .spread .pip').first().waitFor();
+          await snap(p,name+'自動選択');
+        }
+        turns++;
+      }
+      const end=await p.locator('.done h2').textContent();
+      assert.match(end,/勝ち/);
+      const hp=(await p.locator('.hp strong').allTextContents()).map(Number);
+      assert.ok(hp.includes(0)&&Math.max(...hp)>0);
+      const n=await p.locator('.event').count();
+      assert.ok(n>=3&&n<=120);
+      console.log(name,end,n+'手',hp);
+      await snap(p,name+'結果');
+      await tap(p,'playagain');
+      assert.deepEqual(await p.locator('.hp strong').allTextContents(),['120','120']);
+      assert.equal(await p.locator('.event').count(),0);
+      await tap(p,'playexit');await tap(p,'confirm');
+      await button(p,'start').waitFor();
+      await p.close();
+    }
+    async function physical() {
+      const p=await page(820,1180);
+      await home(p,false);
+      await tap(p,'page','physical');
+      for(const kind of ['pair','cpu']) {
+        await tap(p,'mode',kind);
+        await tap(p,'first','0');await tap(p,'start');
+        for(let i=0;i<5;i++) {
+          if(i===1) {
+            await tap(p,'conditions');
+            await p.selectOption('#diecount','4');
+            await p.selectOption('#guard',{label:'20'});
+            await p.locator('[name="skip"]').nth(2).check();
+            await tap(p,'applyEffects');
+            assert.ok(await button(p,'entry',2).isDisabled());
+            if(kind==='cpu') await snap(p,'実物ノート');
+          }
+          await p.locator(kind==='cpu'&&i%2?'.favored':'[data-act=entry]:enabled').first().tap();
+          await tap(p,'result',i===3?'失敗':'成功');
+          if(i===0)await p.locator('#memo').fill('<b>安全なメモ</b>');
+          await p.locator('[data-input=hp]').nth(1).selectOption({label:String([80,80,40,40,0][i])});
+          await tap(p,'log');
+        }
+        assert.match(await p.locator('.done h2').textContent(),/1P の勝ち/);
+        assert.equal(await p.locator('.logrow small b').count(),0);
+        await tap(p,'undo');
+        assert.equal(await p.locator('.logrow').count(),4);
+        await tap(p,'exit');await tap(p,'confirm');
+        console.log('実物記録',kind,'5件・勝敗・取消');
+      }
+      await p.close();
+    }
+    async function custom() {
+      const p=await page(390,844);
+      await p.goto(pathToFileURL(path.join(root,target)).href);
+      await tap(p,'edit',0);
+      await p.locator('[data-act=pick][aria-pressed=true]').first().tap();
+      assert.ok(await button(p,'save').isDisabled());
+      await p.locator('[data-act=pick][aria-pressed=false]').last().tap();
+      await tap(p,'fit');
+      await tap(p,'slot','0.2');
+      await p.locator('[data-act=spare]:enabled').first().tap();
+      await tap(p,'slot','0.0');await p.locator('[data-act=swap]').first().tap();
+      await tap(p,'tab','stock');
+      await p.locator('[data-input=promo]').check();
+      await p.selectOption('#addition','S02');await tap(p,'plus');await tap(p,'minus','S02');
+      await tap(p,'tab','dice');await snap(p,'組みかえ',false);
+      await tap(p,'tab','sample');await tap(p,'sample');
+      assert.equal(await p.locator('.tray .pip').count(),3);
+      await tap(p,'trialtype','real');await tap(p,'used',2);
+      for(const j of [0,1])await p.locator('.manualrow').nth(j).locator('button').first().tap();
+      assert.doesNotMatch(await p.locator('.scroll').textContent(),/出目待ち/);
+      await tap(p,'save');
+      await tap(p,'mobile',1);
+      await p.locator('[data-input=product]').nth(1).selectOption('T01a');
+      await tap(p,'edit',1);await tap(p,'tab','stock');await tap(p,'pack','A');await tap(p,'save');
+      assert.match(await p.locator('.prep.show .warning').textContent(),/3枚/);
+      await checkWidth(p,'実物専用のワザ');
+      await p.locator('[data-input=product]').nth(1).selectOption('T02e');
+      assert.equal(await p.locator('.prep.show .warning').count(),0);
+      await tap(p,'edit',1);await tap(p,'tab','stock');await tap(p,'pack','AB');
+      await p.selectOption('[data-input=base]','S02');await tap(p,'save');
+      await tap(p,'first','0');await p.locator('[data-input=byHand]').check();
+      await tap(p,'start');
+      assert.ok(await button(p,'playroll').isDisabled());
+      for(const j of [0,1,2]) await p.locator('.manualrow').nth(j).locator('button').first().tap();
+      await tap(p,'playroll');
+      if(await button(p,'playauto').count())await tap(p,'playauto');
+      await tap(p,'playcommit');
+      await tap(p,'playexit');await tap(p,'confirm');
+      await tap(p,'page','physical');await tap(p,'mobile',0);
+      await p.locator('[data-input=product]').first().selectOption('E01');
+      await tap(p,'edit',0);await tap(p,'stage',2);await tap(p,'tab','dice');
+      await checkWidth(p,'進化セット');
+      await tap(p,'save');await tap(p,'start');
+      await p.locator('[data-act=entry]').filter({hasText:'進化チャンス'}).tap();
+      await tap(p,'result','成功');await p.locator('[data-input=step]').first().selectOption('1');
+      await p.locator('[data-input=hp]').first().selectOption({label:'150'});
+      await tap(p,'next',0);await tap(p,'log');
+      assert.equal(await p.locator('.hp strong').first().textContent(),'150');
+      assert.ok(await p.locator('[data-act=entry]').filter({hasText:'進化チャンス'}).isDisabled());
+      await p.close();
+      console.log('単体起動・部品交換・手持ち・試算・実物入力・進化の記録 OK');
+    }
+    // ホームのファイル直開き。既存ゲームは外部依存を読み出さず、移動先と本文だけを点検する。
+    const local=await browser.newPage({offline:true,viewport:{width:1024,height:768}});
+    const fileHome=pathToFileURL(path.join(root,'index.html')).href;
+    await local.goto(fileHome);
+    const items=await local.locator('.game-title').evaluateAll(links=>links.map(a=>[a.getAttribute('href'),a.closest('article').dataset.game]));
+    assert.equal(items.length,20);
+    assert.ok(await local.locator('[data-game=dicebook] .art-link svg').evaluate(svg=>svg.getBBox().width>100));
+    for(const [file,id] of items) {
+      if(file===target)continue;
+      await local.locator('[data-game="'+id+'"] .game-title').click();
+      assert.equal(decodeURIComponent(local.url()).normalize(),decodeURIComponent(pathToFileURL(path.join(root,file)).href).normalize());
+      assert.ok(await local.locator('body').count());
+      await local.goto(fileHome);
+    }
+    await local.locator('[data-game=dicebook] .game-title').click();
+    await button(local,'start').waitFor();
+    await local.close();
+    console.log('file 直開き 20リンクと新しいイラスト OK');
+    await Promise.all([digital('PC',1280,850,'cpu',0,15),digital('iPad横',1024,768,'pair',1,20),
+      digital('スマホ縦',390,844,'cpu',null,5),digital('スマホ横',844,390,'pair',0,50),custom(),physical()]);
+    assert.deepEqual(errors,[]);
+  }finally{
+    server.close();await browser.close();
+  }
+}
+if(chromium) run().catch(e=>{console.error(e);process.exitCode=1});

@@ -4,14 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f8f2">
-  <meta name="description" content="ポケモンで学ぶクイズや九九、みんなで遊ぶボードゲーム、アクション、ギター。19のゲームとあそびが集まったオリジナルゲームのホームです。">
+  <meta name="description" content="ポケモンで学ぶクイズや九九、みんなで遊ぶボードゲーム、アクション、ギター。20のゲームとあそびが集まったオリジナルゲームのホームです。">
   <title>オリジナルゲーム | あそぶ、まなぶ、ひらめく。</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/home.css?v=20261115brain">
-  <script src="assets/games.js?v=20261220onim2" defer></script>
-  <script src="assets/home.js?v=20261220onim2" defer></script>
+  <script src="assets/games.js?v=20261231dice" defer></script>
+  <script src="assets/home.js?v=20261231dice" defer></script>
 </head>
 <body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <symbol id="dicebook" viewBox="0 0 400 230">
+    <ellipse cx="202" cy="127" rx="136" ry="82" fill="#fafff5" opacity=".67"/>
+    <g stroke="#24384d" stroke-width="4" stroke-linejoin="round">
+      <g transform="translate(175 38) rotate(10 64 79)"><rect x="4" y="6" width="122" height="154" rx="13" fill="#ff9472"/><rect width="122" height="154" rx="13" fill="#fffef8"/>
+        <path d="M21 40h78M21 66h78M21 92h78M21 118h78" stroke="#a4cac8" stroke-linecap="round"/>
+        <path d="M17 -5v18M37 -5v18M57 -5v18M77 -5v18M97 -5v18" stroke-linecap="round"/>
+        <path d="m57 91 9 9 27-35" stroke="#26978b" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+      <g transform="rotate(-14 151 131)"><rect x="94" y="83" width="105" height="105" rx="21" fill="#f8a943"/><rect x="94" y="74" width="105" height="105" rx="21" fill="#ffdc67"/>
+        <g fill="#24384d" stroke="none"><circle cx="121" cy="101" r="8"/><circle cx="172" cy="101" r="8"/><circle cx="146" cy="127" r="8"/><circle cx="121" cy="152" r="8"/><circle cx="172" cy="152" r="8"/></g></g>
+      <path d="m77 54 6 11 11 4-11 5-6 12-5-12-12-5 12-4Z" fill="#ff9472" stroke-width="3"/><path d="M322 78v24m-12-12h24" stroke-linecap="round"/>
+    </g>
+  </symbol>
+  </svg>
   <a class="skip-link" href="#games">ゲーム一覧へ</a>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="オリジナルゲーム ホーム">
@@ -32,26 +46,26 @@
         <div class="hero-actions"><a class="button button-primary" href="#games">ゲームをえらぶ <span aria-hidden="true">↗</span></a><button class="button button-random" type="button" id="random-game"><svg aria-hidden="true"><use href="assets/illustrations.svg?v=20261220onim2#dice"></use></svg>おまかせであそぶ</button></div>
         <p class="hero-note"><span aria-hidden="true">✳</span> インストールなしで、すぐにあそべます</p>
       </div>
-      <div class="hero-art" aria-hidden="true"><span class="art-stamp">PRESS PLAY.<br>HAVE A GOOD DAY!</span><svg class="console-art" viewBox="0 0 580 430"><use href="assets/illustrations.svg?v=20261220onim2#hero"></use></svg><span class="art-caption"><i></i> 19 GAMES & LITTLE ADVENTURES</span></div>
+      <div class="hero-art" aria-hidden="true"><span class="art-stamp">PRESS PLAY.<br>HAVE A GOOD DAY!</span><svg class="console-art" viewBox="0 0 580 430"><use href="assets/illustrations.svg?v=20261220onim2#hero"></use></svg><span class="art-caption"><i></i> 20 GAMES & LITTLE ADVENTURES</span></div>
     </section>
     <section class="recent-section" id="recent-section" hidden aria-labelledby="recent-title"><h2 id="recent-title">もういちどあそぶ</h2><div id="recent-games"></div></section>
     <section class="library" id="games" aria-labelledby="library-title">
-      <div class="section-heading"><div><p class="eyebrow">FIND YOUR NEXT FAVORITE</p><h2 id="library-title">あそびをみつけよう<span class="total-count">19</span></h2></div><p class="section-note">いまの気分で、えらんでね。</p></div>
+      <div class="section-heading"><div><p class="eyebrow">FIND YOUR NEXT FAVORITE</p><h2 id="library-title">あそびをみつけよう<span class="total-count">20</span></h2></div><p class="section-note">いまの気分で、えらんでね。</p></div>
       <div class="library-tools">
         <div class="category-filters" role="group" aria-label="ゲームのカテゴリ">
-          <button type="button" class="filter active" data-category="all" aria-pressed="true">すべて <span>19</span></button>
+          <button type="button" class="filter active" data-category="all" aria-pressed="true">すべて <span>20</span></button>
           <button type="button" class="filter" data-category="learn" aria-pressed="false">ポケモンでまなぶ <span>11</span></button>
-          <button type="button" class="filter" data-category="board" aria-pressed="false">ボードゲーム <span>5</span></button>
+          <button type="button" class="filter" data-category="board" aria-pressed="false">ボードゲーム <span>6</span></button>
           <button type="button" class="filter" data-category="action" aria-pressed="false">アクション <span>2</span></button>
           <button type="button" class="filter" data-category="music" aria-pressed="false">音楽 <span>1</span></button>
         </div>
         <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="search" placeholder="ゲームをさがす" aria-label="ゲームを名前やキーワードで検索" autocomplete="off"></label>
       </div>
-      <div class="results-meta"><p id="result-count" role="status" aria-live="polite">19のあそび</p><button type="button" id="clear-filters" hidden>しぼりこみを解除 <span aria-hidden="true">×</span></button></div>
+      <div class="results-meta"><p id="result-count" role="status" aria-live="polite">20のあそび</p><button type="button" id="clear-filters" hidden>しぼりこみを解除 <span aria-hidden="true">×</span></button></div>
       <div class="game-grid" id="game-grid"></div>
       <div class="empty-state" id="empty-state" hidden><span aria-hidden="true">⌕</span><h3 id="empty-title">あそびがみつかりませんでした</h3><p id="empty-description">ちがうことばで、もういちどさがしてみてね。</p><button type="button" class="button button-primary" id="reset-search">すべてのゲームを見る</button></div>
       <noscript><p>ゲームをえらんであそぼう。ホームの検索やお気に入りにはJavaScriptが必要です。</p><ul>
-        <li><a href="Pokemon-hiragana.html">ポケモン ひらがな</a></li><li><a href="Pokemon-katakana.html">ポケモン カタカナ</a></li><li><a href="Pokemon-type-quiz.html">ポケモン タイプクイズ</a></li><li><a href="Pokemon-typing.html">ポケモン タイピング</a></li><li><a href="pokemon-kuku.html">ポケモンでくく！</a></li><li><a href="pokemon-clock.html">ポケモン とけい</a></li><li><a href="20261115おなじさがし.html">おなじさがし（N-Back）</a></li><li><a href="20261115計算トレーナー.html">計算トレーナー</a></li><li><a href="20261115ナインタイル.html">ナインタイル</a></li><li><a href="20261115車パズル.html">車パズル</a></li><li><a href="20261115マス計算パズル.html">マス計算パズル</a></li><li><a href="gomoku.html">OK PLAY</a></li><li><a href="blokus.html">CORNER BLOCKS</a></li><li><a href="onim.html">森のオニム</a></li><li><a href="mancala.html">マンカラ</a></li><li><a href="20261115おりょうり.html">おりょうりカードゲーム</a></li><li><a href="space-shooter.html">SPACE SHOOTERS</a></li><li><a href="mirogue.html">mirogue</a></li><li><a href="virtual-guitar.html">バーチャルギター</a></li>
+        <li><a href="Pokemon-hiragana.html">ポケモン ひらがな</a></li><li><a href="Pokemon-katakana.html">ポケモン カタカナ</a></li><li><a href="Pokemon-type-quiz.html">ポケモン タイプクイズ</a></li><li><a href="Pokemon-typing.html">ポケモン タイピング</a></li><li><a href="pokemon-kuku.html">ポケモンでくく！</a></li><li><a href="pokemon-clock.html">ポケモン とけい</a></li><li><a href="20261115おなじさがし.html">おなじさがし（N-Back）</a></li><li><a href="20261115計算トレーナー.html">計算トレーナー</a></li><li><a href="20261115ナインタイル.html">ナインタイル</a></li><li><a href="20261115車パズル.html">車パズル</a></li><li><a href="20261115マス計算パズル.html">マス計算パズル</a></li><li><a href="gomoku.html">OK PLAY</a></li><li><a href="blokus.html">CORNER BLOCKS</a></li><li><a href="onim.html">森のオニム</a></li><li><a href="mancala.html">マンカラ</a></li><li><a href="20261115おりょうり.html">おりょうりカードゲーム</a></li><li><a href="20261231ダイス作戦ノート.html">ダイス作戦ノート</a></li><li><a href="space-shooter.html">SPACE SHOOTERS</a></li><li><a href="mirogue.html">mirogue</a></li><li><a href="virtual-guitar.html">バーチャルギター</a></li>
       </ul></noscript>
     </section>
     <aside class="play-note"><span class="note-icon" aria-hidden="true">☺</span><div><h2>あそびながら、ちょっとずつ。</h2><p>できた！も、もう一回！も。自分のペースで楽しもう。<br>ポケモンの画像や音声の読み込みには、インターネット接続が必要です。</p></div><span class="note-spark" aria-hidden="true">✳</span></aside>
