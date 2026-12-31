@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f6ed">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://pokeapi.co/api/v2/pokemon-species/; base-uri 'none'; form-action 'none'">
 <title>ダイス作戦ノート｜プラコロ用・非公式</title>
 <link rel="icon" href="data:,">
 <style>
@@ -459,6 +459,283 @@ summary{cursor:pointer;padding:12px 0;font-weight:700}
 @media(max-width:730px){.specialbar{padding:0 5px;margin:3px 0 8px;gap:5px;font-size:11px}.specialbar button{font-size:13px}.resolve{font-size:12px}.spread.many .stone{width:29%}.spread.many .stone span{max-width:58px}}
 @media(max-width:374px){.specialbar span{display:none}}
 @media(orientation:landscape) and (max-height:540px){.spread.many .stone{flex-direction:column;gap:2px}.specialbar{margin:4px 0 7px}}
+
+/* ワザバトル */
+body.arena{--ink:#193459;--paper:#fffefa;background-color:#eef8ff;background-image:radial-gradient(#c4e3f0 1px,transparent 1.3px),linear-gradient(#e8f5ff,#eafaff 60%,#fff4d6);background-size:18px 18px,100% 100%;min-height:100svh}
+.arena #top,.arena #app{width:min(96%,1020px)}
+.arena #top{padding:12px 0;border:none;gap:8px}
+.arena #app{padding:4px 0 28px}
+.arena .brand h1{font-size:20px}
+.arena .brand small{font-size:10px}.arena .logo{width:43px}
+.arena .brand{margin-right:auto}
+.arena .pages{background:#d3e8f3;border:0}
+.arena .pages button[aria-pressed=true]{background:#215195}
+.arena .pages button{padding:6px 11px}
+.arena .speaker,.arena .help{padding:7px 12px;border-radius:16px}
+.battle{margin-inline:auto;max-width:960px}
+.battle h2{font-size:clamp(21px,2.3vw,30px);letter-spacing:.02em}
+.battle button{font-weight:800}
+.headline,.fightnav,.lockedin,.impact,.startrow,.extras,.pickline,.againrow,.facebar,.casting,.rollpack{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.headline,.fightnav{margin:2px 0 12px}
+.headline h2{font-size:clamp(27px,3vw,38px);letter-spacing:.02em;line-height:1.18;color:#15365b;text-shadow:0 3px white}
+.headline p{font-weight:750;color:#395470;margin:3px 0 0}
+.headline .modes,.battle .switch{background:white;border:2px solid var(--ink);border-radius:19px}
+.battle .modes button{font-size:17px;padding:12px 23px;border-radius:14px}
+.battle .modes [aria-pressed=true]{background:#20559f}
+.sky{position:relative;isolation:isolate;overflow:hidden;border:3px solid var(--ink);box-shadow:0 5px 0 #163d67;border-radius:29px;background:#80cfff;height:clamp(265px,36svh,364px)}
+.land{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.fighter{height:100%;width:43%;top:0;left:3%;position:absolute;display:flex;flex-direction:column;align-items:center}
+.fighter.side1{left:auto;right:3%}
+.hpcard{width:100%;max-width:335px;margin-top:13px;border:2px solid var(--ink);background:#fffefa;border-radius:18px;padding:7px 12px 10px;box-shadow:0 3px 0 #1b3556;font-weight:800;line-height:1.1}
+.hpname{display:flex;gap:8px;align-items:center}
+.hpname>strong{padding:4px 9px;background:var(--accent);border-radius:8px;font-size:14px}
+.hpname b{font-size:18px;white-space:nowrap}.hpname>span{margin-left:auto;font-size:12px;white-space:nowrap}
+.health{font:bold 22px/1 system-ui;font-variant-numeric:tabular-nums}
+.hpline{border:2px solid var(--ink);height:15px;background:#263c57;border-radius:24px;overflow:hidden;margin-top:6px}
+.hpline div{height:100%;background:linear-gradient(#95ffb5 28%,#27d887 29%,#0dba76 78%);border-radius:inherit}
+.hpline .red{background:#ff554b}.hpline .orange{background:#ffbc35}
+.fighter.now .hpcard{outline:4px solid #ffe15d}
+.hoverpad{position:absolute;bottom:5%;width:75%;height:18%;border-radius:50%;background:var(--accent);border:3px solid var(--ink);box-shadow:inset 0 0 0 5px #fffbd6,0 7px 0 #25507a}
+.hoverpad:after{content:"";position:absolute;border-radius:50%;inset:18% 18%;background:#1c435f55}
+.actor{height:69%;position:absolute;bottom:6%;max-width:95%;filter:drop-shadow(0 4px 0 #152e4f42)}
+.pilot{width:100%;height:100%;display:block;overflow:visible;animation:bob 2.6s ease-in-out infinite}
+.side1 .pilot{animation-delay:-1.4s}
+.pilot .blink{transform-origin:120px 103px;animation:blink 4.7s infinite}
+.versus{font:bold italic clamp(30px,5vw,64px)/1 system-ui;letter-spacing:-.08em;position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-8deg);color:#ffec6c;-webkit-text-stroke:6px #183756;paint-order:stroke fill;text-shadow:0 6px 0 #153052}
+.versus.outcome{font-size:clamp(26px,4vw,48px)}
+.fighter .affinity{position:absolute;bottom:3%;left:0;border-radius:17px;background:#183455;color:white;font-size:12px;font-weight:750;line-height:1;display:flex;align-items:center;gap:5px;padding:4px 6px 4px 10px}
+.side1 .affinity{left:auto;right:0}
+.affinity .pip span{width:21px;height:21px;color:var(--ink)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0 16px}
+.team,.startrow,.console{background:white;border:2.5px solid var(--ink);border-radius:23px;box-shadow:0 4px 0 #19375924}
+.team{display:flex;align-items:center;gap:8px;min-width:0;padding:12px 18px;background:var(--wash)}
+.team label{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.team label span,.startrow b{font-size:14px;font-weight:800;white-space:nowrap}
+.team select{font-size:18px;font-weight:800;flex:1;border:2px solid var(--ink);min-width:0}
+.team .text{white-space:nowrap;color:var(--deep);font-size:14px}
+.startrow{padding:16px 20px}
+.startrow>div{display:flex;align-items:center;gap:15px}
+.startrow button{font-size:16px}
+.battle button.launch{min-height:60px;font-size:22px;background:linear-gradient(#fff28c 0,#ffe976 18%,#ffcf35 80%,#ffb12d 81%);box-shadow:0 5px 0 #183a5b;border:3px solid var(--ink);border-radius:19px;gap:16px;padding:10px 22px;text-shadow:0 1px white}
+.battle button.launch:active,.power:not(:disabled):active{box-shadow:none;transform:translateY(4px)}
+.startrow .launch{min-width:47%}
+.launch svg{height:25px;width:25px}
+.extras{margin-top:16px;justify-content:center;gap:24px;flex-wrap:wrap}
+.extras .realcheck{display:flex;gap:7px;align-items:center;color:var(--ink)}
+.battle .fine{margin:4px 0}
+.turntag{display:flex;align-items:center;gap:12px;border-radius:40px;background:var(--ink);color:white;padding:5px 19px 5px 6px;font-size:20px}
+.turntag small{background:var(--accent);color:var(--ink);font-weight:850;border-radius:25px;padding:5px 12px}
+.console{margin:18px auto 0;padding:16px 20px;text-align:center;position:relative}
+.pickline{margin-bottom:7px}
+.pickline .text{background:#fff3b8;border-radius:22px;padding-inline:14px}
+.countbar{font-size:14px;font-weight:750;color:var(--deep);text-align:center}
+.moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.moves .power{min-width:0;display:flex;text-align:left;gap:12px;padding:10px;border:2px solid var(--ink);border-radius:18px;box-shadow:0 3px 0 var(--ink);background:linear-gradient(107deg,var(--tone) -70%,white 57%);color:var(--ink);min-height:72px}
+.moves .power.rec{box-shadow:0 3px 0 var(--ink),inset 0 0 0 3px #ffd648}
+.moves .power:disabled{opacity:.7;filter:grayscale(.55);box-shadow:none;background:#ebeef0}
+.movetype{flex:none;border-radius:50%;height:41px;width:41px;border:2px solid var(--ink);background:var(--tone);display:grid;place-items:center;font-size:20px;box-shadow:inset 0 2px 0 #fff8}
+.power .grow b{font-size:clamp(16px,1.6vw,20px)}
+.power small{display:flex;align-items:center;gap:7px;color:#445974;font-size:12px;font-weight:650;margin-top:3px;flex-wrap:wrap}
+.power>strong{color:var(--deep);white-space:nowrap;font-size:15px}
+.lockedin,.againrow,.rollpack,.impact,.facebar,.casting{justify-content:center;flex-wrap:wrap}
+.lockedin small{color:var(--deep);font-weight:800}
+.lockedin h2{margin:8px 0}
+.rollpack{margin:8px 0}
+.rollpack button{flex:none}
+.battle .tossbtn{width:min(100%,560px);margin-top:12px}
+.entrydice{max-width:550px;margin:0 auto}
+.casting{padding:25px 0}
+.casting .cube{width:56px}
+.facebar{margin:8px 0;gap:7px}
+.facebar>.pip,.facebar>b{background:#f0f7ff;border:1.5px solid var(--ink);border-radius:10px;min-height:39px;min-width:39px;display:flex;align-items:center;justify-content:center;padding:5px}
+.facebar>b{background:#ffea9f;font-size:14px;padding-inline:12px}
+.facebar .pip span{width:26px;height:26px;font-size:15px}
+.facebar .pip.twin span{width:20px}
+.impact{font-size:20px;color:var(--ink);gap:13px}
+.impact b{color:#b33a23;font-size:24px}
+.answer[data-success=false] .impact b{color:#4462a4}
+.answer p,.lastmove{font-weight:700}
+.lastmove{text-align:center;margin:12px 0;font-size:14px;color:var(--ink)}
+.battle details{margin-top:14px}
+.battle .event{padding:12px 0;border-bottom:1px dashed #bed4dd}
+.battle .event .facebar{justify-content:flex-start}
+.battle .resolve{max-width:620px;margin:12px auto}
+.battle .targets{justify-content:center}
+.felt{position:absolute;inset:calc(15% + 36px) 6px 5px;background:radial-gradient(ellipse,#145782f3,#103253f7);border:2px solid #87dbed;box-shadow:inset 0 3px 0 #132d4a;border-radius:22px;overflow:hidden}
+#throwfield{width:100%;height:100%;display:block}
+.tossing .actor,.tossing .hoverpad,.tossing .affinity{visibility:hidden}
+.floatnum{position:absolute;right:7%;top:31%;font-size:clamp(28px,5vw,52px);font-family:system-ui,sans-serif;font-weight:950;color:#ff6556;-webkit-text-stroke:6px white;paint-order:stroke fill;text-shadow:0 5px 0 #1c3155;animation:numberpop .44s ease-out}
+.fighter.side1 .floatnum{right:auto;left:7%}
+.floatnum.gain{color:#10996d}.floatnum.winner{color:#f68b13;font-size:clamp(23px,4vw,37px)}
+.fighter.charge .actor{animation:rush .46s ease-out}.fighter.side1.charge .actor{animation-name:rushBack}
+.fighter.hurt .actor{animation:rattle .28s .18s ease-out}
+.fighter.win .actor{animation:winnerBounce .9s ease-in-out 2}
+.shoot{position:absolute;top:56%;left:26%;width:48%;height:24px}
+.shoot.from1{transform:scaleX(-1)}
+.shoot i{position:absolute;width:50px;border-radius:70% 40% 60% 60%;height:24px;background:#fff789;box-shadow:0 0 8px 5px #ffab44;animation:bolt .35s ease-in both}
+.victory{color:#15365b;text-shadow:0 3px #ffdb5c;margin-bottom:6px}
+.answer .launch{margin:12px 0 5px}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti i{position:absolute;width:8px;height:15px;border-radius:2px;animation:fall 1.4s ease-out both}
+@keyframes fall{from{translate:0 -130px;rotate:130deg}to{translate:0 18px}}
+@keyframes bolt{0%{left:0;opacity:0}30%{opacity:1}85%{opacity:1}100%{left:93%;opacity:0}}
+@keyframes blink{0%,45%,48%,100%{transform:scaleY(1)}46%,47%{transform:scaleY(.12)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes numberpop{from{transform:scale(.4) translateY(10px)}70%{transform:scale(1.16)}to{transform:scale(1)}}
+@keyframes rush{35%{transform:translateX(18%) rotate(7deg)}}
+@keyframes rushBack{35%{transform:translateX(-18%) rotate(-7deg)}}
+@keyframes rattle{20%,60%{transform:translateX(-6px) rotate(4deg)}40%,80%{transform:translateX(6px) rotate(-4deg)}}
+@keyframes winnerBounce{45%{transform:translateY(-8%) rotate(5deg)}}
+
+@media(max-width:1000px){
+ .arena #top{flex-wrap:wrap;justify-content:center;padding-top:8px}
+ .arena .pages{order:5;flex-basis:100%}
+ .arena .brand{margin-right:auto}
+ .arena .brand h1{font-size:17px}
+ .arena .speaker,.arena .help{padding:6px 10px}
+ .arena .team{padding:10px;flex-wrap:wrap;gap:0;justify-content:center}
+ .arena .team label{flex-basis:100%}
+ .arena .startrow>div{gap:8px}.arena .startrow button{padding-inline:11px}
+}
+@media(max-width:760px){
+ .arena #top,.arena #app{width:calc(100% - 24px)}
+ .arena #top{padding-bottom:6px}
+ .arena .pages button{font-size:13px;padding:4px 6px;min-height:38px}
+ .arena .brand small{font-size:9px}.arena .logo{width:35px}
+ .arena .brand h1{font-size:16px}.arena .pages{gap:1px}
+ .arena .speaker,.arena .help{font-size:12px;gap:3px}
+ .headline{flex-direction:column;align-items:stretch;gap:10px;text-align:center}
+ .headline p{font-size:13px}
+ .headline .modes button{font-size:15px;padding:7px 10px;min-height:42px}
+ .sky{height:clamp(226px,31svh,288px);border-radius:22px}
+ .hpcard{padding:5px 6px 7px;border-radius:13px;margin-top:10px}
+ .hpname{gap:4px;flex-wrap:wrap;justify-content:center}
+ .hpname b{font-size:15px}.hpname>span{font-size:11px}.health{font-size:17px}
+ .hpname>strong{font-size:12px;padding:3px 6px}
+ .hpline{height:12px;margin-top:5px}
+ .versus{-webkit-text-stroke-width:4px;text-shadow:0 4px 0 #173456}
+ .teams{gap:8px;margin:14px 0 10px}
+ .arena .team{border-radius:15px;padding:5px 6px 2px;display:block;text-align:center}
+ .arena .team label{display:block}
+ .team label span{display:none}
+ .arena .team select{padding:6px;font-size:15px;width:100%;border:none;border-radius:12px}
+ .team .text{min-height:39px;font-size:12px}
+ .startrow{flex-direction:column;padding:10px 12px 14px;gap:8px;border-radius:16px}
+ .startrow>div{width:100%;justify-content:center}
+ .startrow .switch{flex:1}.startrow b{font-size:12px}
+ .arena .startrow .switch button{font-size:13px;padding:5px;min-height:38px}
+ .battle button.launch{width:100%;min-height:54px;font-size:19px;padding:8px}
+ .arena .extras{column-gap:10px;row-gap:0;margin-top:10px}
+ .extras .text,.extras .realcheck{font-size:12px}
+ .fightnav{gap:4px;margin-bottom:8px}
+ .fightnav button{font-size:13px;padding:4px;gap:2px}
+ .turntag{font-size:16px;gap:6px;padding:4px 12px 4px 5px;white-space:nowrap}
+ .turntag small{font-size:12px;padding:4px 7px}
+ .console{padding:10px;margin-top:14px;border-radius:18px}
+ .moves{gap:9px}.moves .power{position:relative;gap:6px;padding:9px;border-radius:14px;align-items:flex-start;min-height:89px}
+ .movetype{display:none}
+ .power .grow b{display:block;font-size:15px;letter-spacing:-.025em;overflow-wrap:anywhere}
+ .power .grow small{font-size:11px;margin-top:6px;gap:4px}
+ .power>strong{font-size:12px;position:absolute;right:10px;bottom:6px}
+ .power .grow{padding-bottom:15px}
+ .arena .power .cost{font-size:12px}.arena .power .cost .pip span{font-size:11px;width:18px;height:18px}
+ .pickline h2{font-size:18px}.pickline .text{font-size:13px;padding:5px 10px;min-height:38px}
+ .countbar{font-size:12px}.impact,.againrow{gap:6px}.impact{font-size:16px}.impact b{font-size:18px}
+ .rollpack{gap:4px}.rollpack button{padding:4px 7px}
+ .facebar{gap:5px}.facebar>b{padding-inline:8px}
+ .fighter .affinity{font-size:10px;bottom:2%;padding:3px 5px}
+ .fighter .affinity .pip span{font-size:11px;width:17px;height:17px}
+}
+@media(max-width:520px){
+ .arena.inbattle .pages{display:none}
+ .arena.inbattle #top{padding-block:6px 2px}
+ .arena .actor{width:95%;max-height:64%;bottom:7%}
+ .fighter{width:46%;left:2%}.fighter.side1{right:2%}
+ .fighter.now .hpcard{outline-width:2px}
+ .arena .hpname b{font-size:13px;letter-spacing:-.06em}
+ .arena .hpname strong{font-size:11px}.arena .hpname .health{font-size:16px}
+ .arena .hpname>span{font-size:0}
+ .arena .hoverpad{width:89%;height:15%;bottom:8%}
+ .arena .versus{top:55%;font-size:27px}
+ .arena .versus.outcome{font-size:21px}
+ .arena .floatnum{right:0;top:29%}
+ .arena .fighter.side1 .floatnum{left:0}
+ .arena .turntag{font-size:14px}
+ .arena .hpname>span:before{content:"HP ";font-size:9px}
+ .arena .hpname{gap:3px}
+ .arena .hpname>span{display:flex;align-items:center;gap:1px}
+ .felt{inset:64px 4px 4px}
+}
+@media(max-width:370px){
+ .arena #top,.arena #app{width:calc(100% - 14px)}
+ .arena .pages button{font-size:12px;padding-inline:3px}
+ .arena .brand h1{font-size:14px}
+ .arena .help svg,.arena .speaker span,.arena .fightnav button svg{display:none}
+ .arena .power .grow b{font-size:13px}
+ .arena .pickline h2{font-size:15px}
+ .arena .turntag{font-size:14px}
+ .arena .rollpack small{display:none}
+ .arena .hpname b{font-size:12px}
+ .arena .hpname .health{font-size:14px}
+ .arena .hpname>strong{padding:2px 4px}
+}
+@media(orientation:landscape) and (max-height:570px) and (min-width:620px) {
+ .arena #top{flex-wrap:nowrap;width:97%;gap:4px;padding:4px 0}
+ .arena #app{width:97%}
+ .arena #top .pages{order:0;flex-basis:auto;width:auto;display:flex}
+ .arena #top .pages button{font-size:12px;min-height:34px;padding:3px 5px}
+ .arena.inbattle #top .pages{display:none}
+ .arena #top .brand{min-width:0;white-space:nowrap}
+ .arena #top .brand h1{font-size:13px}
+ .arena .sky{min-height:0}
+ .arena .pages button{font-size:12px;min-height:34px;padding:5px}
+ .arena .brand h1{font-size:14px}.arena .logo{width:28px}
+ .arena .brand small,.arena #top .help svg,.arena #top .speaker span{display:none}
+ .arena #top .speaker,.arena #top .help{min-height:36px;padding:5px 7px}
+ .arena .battle{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:9px 12px}
+ .arena .headline,.arena .fightnav{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;margin:0;gap:3px}
+ .arena .headline h2{font-size:21px}.arena .headline p{display:none}
+ .arena .modes button,.arena .fightnav .text{padding:5px 9px;min-height:36px;font-size:13px}
+ .arena .sky{grid-column:1;grid-row:2/4;height:max(215px,calc(100svh - 132px));max-height:324px}
+ .arena .fighter{width:46%;left:2%}.arena .fighter.side1{right:2%;left:auto}
+ .arena .actor{max-height:61%}
+ .arena .hpname{gap:2px}.arena .hpname b{font-size:12px}
+ .arena .hpcard{margin-top:9px;padding:5px}.arena .hpname .health{font-size:14px}
+ .arena .hpname span{font-size:0}.arena .hpname>strong{padding:4px;font-size:11px}
+ .arena .hpline{height:11px;margin:3px 0}
+ .arena .versus{font-size:23px;-webkit-text-stroke-width:4px}
+ .arena .teams,.arena .startrow,.arena .console{grid-column:2;margin:0;padding:6px;gap:6px}
+ .arena .teams{padding:0}.arena .team{border-radius:15px;padding:4px}
+ .arena .team label{display:block}.arena .team label span{display:none}
+ .arena .team select{width:100%;font-size:14px;padding:3px;min-height:36px}
+ .arena .team .text{min-height:34px;font-size:12px}
+ .arena .startrow{flex-direction:column;justify-content:center}
+ .arena .startrow .switch button{font-size:12px;padding:3px 7px;min-height:32px}
+ .arena .startrow b{font-size:11px}.arena .startrow>div{justify-content:center}
+ .arena button.launch{min-height:43px;padding:6px 9px;font-size:17px;width:95%}
+ .arena .console{grid-row:2/4;display:flex;flex-direction:column;justify-content:center;align-items:stretch}
+ .arena .extras,.arena details,.arena .lastmove,.arena .fine,.arena .ref{grid-column:1/-1;margin:0}
+ .arena .turntag{font-size:15px}.arena .turntag small{padding:3px 7px;font-size:11px}
+ .arena .power .grow b{font-size:13px}.arena .movetype{display:none}
+ .arena .power{position:relative;min-height:73px;padding:6px}
+ .arena .power .grow{padding-bottom:14px}
+ .arena .power>strong{font-size:11px;position:absolute;bottom:4px;right:7px}
+ .arena .power small{gap:3px;font-size:10px;margin:1px 0}
+ .arena .pickline{margin:1px 0 4px}.arena .pickline h2{font-size:15px}
+ .arena .pickline .text{min-height:34px;padding:3px 6px;font-size:11px}
+ .arena .countbar{font-size:11px}
+ .arena .moves{gap:8px}.arena .rollpack{gap:3px}.arena .rollpack small{display:none}
+ .arena .felt{inset:60px 5px 5px}
+ .arena .actor{width:82%}
+}
+@media(prefers-reduced-motion:reduce){.arena *{animation:none!important;transition:none!important}}
+.dexinfo{display:flex;flex-direction:column;flex:1;min-width:0}
+.dexinfo select{width:100%}
+.dex{font:700 12px/1.35 system-ui,sans-serif;margin-top:4px;color:#4a627c;min-height:17px;overflow-wrap:anywhere}
+.dex[data-status="ok"]{color:var(--deep)}
+@media(max-width:760px){.dex{font-size:11px}.team .text{min-height:35px}}
+@media(orientation:landscape) and (max-height:570px){.dex{font-size:11px;min-height:13px;margin:1px 0}}
+@media(max-width:405px){#top .pages button{padding-inline:3px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -1223,12 +1500,13 @@ const Notebook = (() => {
   function puzzleRoll(state,manual,random=Math.random,direction=null,ask=false) {
     if(state.done!==null||state.faces) throw Error('振るのは1回だけです');
     const dice=state.ids.map(i=>state.dice[state.turn][i]),e=state.effects[state.turn];
-    const faces=manual||dice.map(d=>d[randomIndex(random)]);
+    const indices=dice.map((d,j)=>manual?d.indexOf(manual[j]):randomIndex(random));
+    const faces=manual||dice.map((d,j)=>d[indices[j]]);
     if(faces.length!==dice.length || !dice.every((d,j)=>d.includes(faces[j]))) throw Error('出目が合いません');
     const pose=state.directional?e.force??(manual?direction:randomIndex(random)):null;
     if(state.directional&&e.force==null&&(!Number.isInteger(pose)||!postures[pose]))throw Error('向きを確認してね');
     const pending=Math.min(e.reroll,faces.length);
-    const rolled={...state,faces:faces.slice(),pose,trail:[pose],pending,retry:e.force==null?e.retry:0,
+    const rolled={...state,faces:faces.slice(),indices,pose,trail:[pose],pending,retry:e.force==null?e.retry:0,
       notes:e.reroll&&!pending?['0個なので振り直しなし']:[]};
     return pending&&!ask?redirect(rolled,redirectPick(rolled),random):rolled;
   }
@@ -1236,6 +1514,20 @@ const Notebook = (() => {
   function redirectPick(state) {
     if(!state.pending)return [];
     let min=Infinity, selected=[];
+    if(state.duel) {
+      const cost=state.hands[state.turn][state.called].cost;
+      for(const js of choices(state.ids.length,state.pending)) {
+        const rest=state.faces.filter((_,i)=>!js.includes(i));
+        let hit=0;
+        function count(k,faces) {
+          if(k===js.length){if(enough(cost,faces))hit++;return}
+          for(const face of state.dice[state.turn][state.ids[js[k]]])count(k+1,faces.concat(face));
+        }
+        count(0,rest);
+        if(hit<min){min=hit;selected=js}
+      }
+      return selected;
+    }
     for(const ids of choices(state.ids.length,state.pending)) {
       const rest=state.faces.filter((_,i)=>!ids.includes(i));
       const candidate={...state,pending:0,faces:rest,ids:state.ids.filter((_,i)=>!ids.includes(i))};
@@ -1247,13 +1539,14 @@ const Notebook = (() => {
   function redirect(state,targets,random=Math.random) {
     if(!state.pending||targets.length!==state.pending||new Set(targets).size!==targets.length||
       targets.some(i=>!Number.isInteger(i)||!state.faces[i]))throw Error('振り直す出目を選んでください');
-    const faces=state.faces.slice();
+    const faces=state.faces.slice(),indices=state.indices.slice();
     const changes=targets.map(i=>{
       const id=state.ids[i],before=faces[i];
-      faces[i]=state.dice[state.turn][id][randomIndex(random)];
+      indices[i]=randomIndex(random);
+      faces[i]=state.dice[state.turn][id][indices[i]];
       return `左から${i+1}つ目 ${before}→${faces[i]}`;
     });
-    return {...state,faces,pending:0,notes:[...state.notes,'相手の指定で振り直し　'+changes.join('、')]};
+    return {...state,faces,indices,pending:0,notes:[...state.notes,'相手の指定で振り直し　'+changes.join('、')]};
   }
   function retryPose(state,random=Math.random) {
     if(state.done!==null||!state.faces||state.pending||!state.retry)throw Error('向きの振り直しはできません');
@@ -1271,6 +1564,16 @@ const Notebook = (() => {
     const result=new Map();
     if(!state.faces||state.pending||state.done!==null) return result;
     const p=state.turn,moves=state.hands[p],advanced=state.directional;
+    if(state.duel) {
+      const j=state.called,n=state.faces.length;
+      result.set(0,{mask:0,used:0,parts:[0,0,0,0],extra:0});
+      if(j>=0&&enough(moves[j].cost,state.faces)) {
+        const bits=1<<j,parts=[0,0,0,0];
+        parts[j]=(1<<n)-1;
+        result.set(bits,{mask:bits,used:n,parts,extra:0});
+      }
+      return result;
+    }
     const fits=moves.map((m,i)=>{
       const sets=[];
       if(advanced?!selectable(state,p,i):!useful(m))return sets;
@@ -1440,7 +1743,7 @@ const Notebook = (() => {
     const blocked=raw+bonus-damage;
     if(defense.immune||defense.float&&state.trail.some(i=>i===4||i===5))estimate=0;
     return {raw,bonus,damage,blocked,loss,heal,guard,facing,ownDice,otherDice,own,other,limit,gas,
-      notes,messages,pending,estimate,change,miss};
+      notes,messages,pending,estimate,change,miss,failed:failed.length>0};
   }
 
   function tally(state,mask,ways=allocations(state),random=null) {
@@ -1589,7 +1892,194 @@ const Notebook = (() => {
   const puzzle={start:puzzleStart,roll:puzzleRoll,allocations,autoPick,tally,settle,check:checkPuzzle,useful,tiles,chooseDice,selectDice,
     supports,size:battleRules.size,poseName,plusSign,basic,specialHint,redirect,redirectPick,retryPose,wantsRetry,lockTargets,maxExtra,chipOptions,chooseChips,aim,pinTargets};
 
-  return {kits,puzzle,worksheet,directionSetting,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
+
+  // ワザバトル。手番ごとに1枚を選んで固定し、出目を見る前に選択を閉じる。
+  // エネの成否・特殊効果・HPの更新は出目パズルと共通の判定を使う。
+  function beginTurn(state) {
+    const pin=state.effects[state.turn].pin;
+    return {...state,duel:true,called:pin,goal:pin,goals:[]};
+  }
+  function duelStart(plans,first) {
+    return beginTurn(puzzleStart(plans,first,true));
+  }
+  function accepts(state,i) {
+    if(!state.duel||state.done!==null||state.faces||state.called!==-1)return false;
+    return Number.isInteger(i)&&i>=0&&i<4&&selectable(state,state.turn,i);
+  }
+  function oddsFor(state,m) {
+    return odds(m.cost,state.ids.map(id=>state.dice[state.turn][id]));
+  }
+  function declare(state,i) {
+    if(!accepts(state,i))throw Error('振る前にワザを1つ決めてね');
+    return {...state,called:i,goal:i};
+  }
+  // CPUの手は抽選前の情報だけで決める。必要色がそろう確率と、向き別の基本効果を評価。
+  // エネ個数で追加するものは必要分を見込み、決定後は実際の全出目を数える。
+  function forecast(state,i) {
+    const p=state.turn,q=1-p,m=state.hands[p][i],r=battleRules.get(m);
+    const chance=oddsFor(state,m);
+    if(!accepts(state,i))return {i,m,chance,score:-Infinity};
+    const e=state.effects[p],directions=e.force==null?[0,1,2,3,4,5]:[e.force];
+    let weight=0;
+    for(const pose of directions) {
+      const mark=inPose(r.mask,pose),base=r.reflect?basic(state.last[q]):basic(m);
+      if(inPose(r.fail,pose)||e.sleep&&inPose('伏左右',pose))continue;
+      const eligible=(!r.ownMiss||state.miss[p])&&(!r.theirMiss||state.miss[q])&&
+        (!r.gas||state.gas[p])&&(!r.unhurt||!state.hit[p])&&(!r.dragon||['S11','T02e'].includes(state.sets[q]));
+      const x=numbers(m,r,[],pose,state.hp[p],state.hp[q],state.weak[q],0,eligible);
+      let amount=r.reflect?base*(mark?2:1):x.base+x.bonus;
+      if(r.reflect&&base>0&&m.type===state.weak[q])amount+=20;
+      if(r.checks&&pose>=0)amount+=r.extra*(r.checks-1)*(e.force==null?r.mask.length/6:Number(mark));
+      if(x.apply) {
+        if(r.chain)amount+=r.extra;
+        if(r.per)amount+=r.extra*Math.max(1,copies(m.cost,r.per));
+        if(r.opponent)amount+=r.opponent[0]*r.opponent[1].length*r.opponent[2]/6;
+        if(r.colors)amount+=20;
+      }
+      let damage=prevent(amount+x.plus,state.guards[q],e,[pose]);
+      if(x.apply&&r.rush)damage*=1+chance.p;
+      const support=x.apply?((r.immune?27:0)+(r.float?10:0)+(r.threshold||0)*.4+(r.reroll||0)*7+
+        (r.pin||r.lock||r.force!=null||r.sleep?12:0)+(r.retry||0)*5):0;
+      weight+=Math.min(state.hp[q],damage)+(damage>=state.hp[q]?180:0)+x.heal+x.shield*.52+
+        support+(x.ownDice-x.otherDice)*8-x.loss-(x.loss>=state.hp[p]+x.heal?230:0);
+    }
+    return {m,i,chance,score:chance.p*(5+weight/directions.length)};
+  }
+  function recommendTurn(state) {
+    if(state.done!==null||state.called!==-1||state.faces)return null;
+    const candidates=state.hands[state.turn].map((_,i)=>forecast(state,i)).filter(x=>Number.isFinite(x.score));
+    return candidates.sort((a,b)=>b.score-a.score||b.chance.p-a.chance.p||a.i-b.i)[0]??null;
+  }
+  function duelRoll(state,manual=null,random=Math.random,pose=null,ask=false) {
+    if(!state.duel||state.called<0||state.goal!==state.called)throw Error('ワザを先に決めてね');
+    return puzzleRoll(state,manual,random,pose,ask);
+  }
+  function calledMask(state) {
+    if(!state.duel||!state.faces||state.called<0||state.pending||state.done!==null)
+      throw Error('振り直しを含めて出目を確定してね');
+    return enough(state.hands[state.turn][state.called].cost,state.faces)?1<<state.called:0;
+  }
+  function previewTurn(state) {
+    const mask=calledMask(state);
+    return {...tally(state,mask),ok:!!mask};
+  }
+  function endTurn(state,random=Math.random,target=null,chip=undefined) {
+    const mask=calledMask(state);
+    const {line,state:next}=settle(state,mask,random,target,chip);
+    line.move=state.hands[state.turn][state.called];
+    line.success=!!mask&&!line.failed;
+    line.reason=mask?(line.failed?'向きでしっぱい':''):'エネがたりない';
+    return {state:beginTurn(next),line};
+  }
+  // 全て休みのときだけ、出目も選択も作らず交代する。
+  function skipTurn(state) {
+    if(!state.duel||state.done!==null||state.faces||state.called!==-1||recommendTurn(state))throw Error('まだワザを選べます');
+    const skipped={...state,faces:[],ids:[],pose:null};
+    const out=settle(skipped,0);
+    out.line.move=null;out.line.success=false;out.line.reason='ワザはおやすみ';
+    out.state=beginTurn(out.state);
+    return out;
+  }
+  const duel={start:duelStart,accepts,forecast,choice:recommendTurn,declare,roll:duelRoll,
+    preview:previewTurn,finish:endTurn,skip:skipTurn,oddsFor};
+
+  // ダイストレイ。時間と位置はトレイの高さを基準にし、120 Hz の固定刻みで計算。
+  // 判定と切り離した描画用の乱数で初速や回転を決める。停止面は抽選済みの番号。
+  function toss(width,height,faces,random,previous=[],moving=null) {
+    const n=faces.length,unit=Math.min(36,height*.153,width/(Math.max(n,4)*2.9));
+    const left=unit*1.37,right=width-left,top=unit*1.76,bottom=height-unit*1.45;
+    const side=random()<.5?1:-1;
+    const bodies=faces.map((face,i)=>{
+      if(previous[i]&&moving&&!moving.includes(i))return {...previous[i],face,still:true};
+      const row=i%2,slot=Math.floor(i/2),slots=Math.ceil(n/2);
+      const pos=(slot+.26+random()*.48)/slots;
+      return {x:side===1?left+row*unit*2.4:right-row*unit*2.4,y:top+pos*(bottom-top),
+        vx:side*width*(.96+random()*1.78),vy:height*((.5-pos)*2.3+random()*2-1),
+        z:unit*(.15+random()*1.2),vz:unit*(5+random()*6),ax:random()*5,ay:random()*5,az:random()*5,
+        spin:(random()-.5)*17,face,still:false,bounces:0,contacts:0};
+    });
+    const pos=(b)=>{b.x=Math.max(left,Math.min(right,b.x));b.y=Math.max(top,Math.min(bottom,b.y))};
+    const dt=1/120,steps=156,diameter=unit*2.76;
+    let ticks=0;
+    function step() {
+      if(ticks>=steps)return;
+      ticks++;
+      for(const b of bodies) {
+        if(b.still)continue;
+        b.vz-=unit*42*dt;b.z+=b.vz*dt;
+        if(b.z<0){
+          b.z=0;
+          if(b.vz<-unit*1.4){
+            b.vz*=-.46;b.vx*=.81;b.vy*=.81;b.spin*=-.72;b.bounces++;
+          }else b.vz=0;
+        }
+        const drag=b.z>0?.995:ticks>104?.91:.976;
+        b.vx*=drag;b.vy*=drag;b.spin*=drag;
+        b.x+=b.vx*dt;b.y+=b.vy*dt;
+        if(b.x<left||b.x>right) {b.vx=(b.x<left?1:-1)*Math.abs(b.vx)*.72;b.spin*=-.85;b.contacts++}
+        if(b.y<top||b.y>bottom) {b.vy=(b.y<top?1:-1)*Math.abs(b.vy)*.76;b.contacts++}
+        pos(b);
+        // 滑走と転がりを混ぜる。最後の接地で角を倒し、上面を水平にする。
+        if(ticks<=112){
+          b.ax+=(-b.vy/unit*.72+b.spin*.42)*dt;
+          b.ay+=b.vx/unit*.73*dt;
+          b.az+=b.spin*dt;
+          if(ticks===112) {
+            b.leanX=Math.atan2(Math.sin(b.ax),Math.cos(b.ax));
+            b.leanY=Math.atan2(Math.sin(b.ay),Math.cos(b.ay));
+            b.leanZ=Math.atan2(Math.sin(b.az),Math.cos(b.az));
+            b.restAngle=Math.sin(b.az)*.29;
+          }
+        }else {
+          const t=(ticks-112)/(steps-112),k=(1-t)**2*(1+2*t);
+          b.ax=b.leanX*k;b.ay=b.leanY*k;b.az=b.restAngle+(b.leanZ-b.restAngle)*k;
+        }
+      }
+      for(let pass=0;pass<(ticks===steps?22:3);pass++)for(let i=0;i<n;i++)for(let j=i+1;j<n;j++) {
+        const a=bodies[i],b=bodies[j];
+        if(a.still&&b.still||Math.abs(a.z-b.z)>unit*1.9)continue;
+        let dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+        if(len>=diameter)continue;
+        if(len<.00001){dx=1;dy=0;len=1}
+        const nx=dx/len,ny=dy/len,w=(a.still||b.still)?1:.5;
+        const overlap=(diameter-len)*w,rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+        const impulse=rel<0?-1.68*rel*w:0;
+        if(!a.still){
+          a.x-=nx*overlap;a.y-=ny*overlap;a.vx-=nx*impulse;a.vy-=ny*impulse;pos(a);
+          if(impulse>0){a.contacts++;a.spin+=ny*impulse/unit*.16}
+        }
+        if(!b.still){
+          b.x+=nx*overlap;b.y+=ny*overlap;b.vx+=nx*impulse;b.vy+=ny*impulse;pos(b);
+          if(impulse>0){b.contacts++;b.spin-=ny*impulse/unit*.16}
+        }
+      }
+      if(ticks===steps)for(const b of bodies){b.z=b.vx=b.vy=b.vz=b.ax=b.ay=0}
+    }
+    function advance(ms) {
+      const stop=Math.min(steps,Math.floor(ms*120/1000));
+      while(ticks<stop)step();
+      return ticks===steps;
+    }
+    return {advance,bodies,unit,steps,duration:steps*1000/120};
+  }
+  // 正方形の各面を回転・投影し、裏向きの面は描かない。
+  function cubeFaces(b) {
+    const {ax,ay,az,face}=b;
+    const sx=Math.sin(ax),cx=Math.cos(ax),sy=Math.sin(ay),cy=Math.cos(ay),sz=Math.sin(az),cz=Math.cos(az);
+    function project([x,y,z]) {
+      const u=y*cx-z*sx,v=y*sx+z*cx,a=x*cy+v*sy,h=v*cy-x*sy;
+      return [a*cz-u*sz,(a*sz+u*cz)*.944-h*.33];
+    }
+    const corners=[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]].map(project);
+    const ring=[0,1,2,3,4,5].filter(x=>x!==face&&x!==(face^1));
+    const labels=[face,face^1,...ring];
+    return [[0,1,3],[5,4,6],[3,2,7],[1,0,5],[2,1,6],[0,3,4]].map(([i,j,k],f)=>{
+      const [x,y]=corners[i],[x1,y1]=corners[j],[x2,y2]=corners[k];
+      const u=x1-x,v=y1-y,a=x2-x,d=y2-y;
+      return {x,y,u,v,a,d,surface:u*d-v*a,index:labels[f]};
+    }).filter(f=>f.surface>.001);
+  }
+  return {kits,puzzle,duel,toss,cubeFaces,worksheet,directionSetting,types,slots,setting,shelves,stock,spare,replaceFace,swapFaces,valid,enough,odds,recommend,
     maximum,fresh,rowsFor,tips,advice,record,reminder,winner};
 })();
 </script>
@@ -1671,8 +2161,9 @@ function diceMusic(name) {
 'use strict';
 (() => {
 
-  const {kits,slots,setting,shelves,stock,spare,valid,odds,rowsFor,maximum,tips,advice,winner,puzzle}=Notebook;
-  let digital=true,directional=true,byHand=false,game=null;
+  const {kits,slots,setting,shelves,stock,spare,valid,odds,rowsFor,maximum,tips,advice,winner,puzzle,duel}=Notebook;
+  let arena=true,digital=true,directional=true,byHand=false,game=null;
+  const currentPage=()=>arena?'duel':directional?'direction':digital?'digital':'physical';
   const recommend=(cfg,keep)=>Notebook.recommend(cfg,keep,directional?'direction':digital);
   const otherPlans={};
   const available=m=>directional?puzzle.supports(m):puzzle.useful(m);
@@ -1709,6 +2200,101 @@ function diceMusic(name) {
       ${pips.map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.3" ry="2.8" transform="rotate(-22 ${x} ${y})"/>`).join('')}
       <ellipse cx="37" cy="36" rx="2.4" ry="3"/><ellipse cx="45" cy="26" rx="2.4" ry="3"/></g></svg>`;
   }
+
+  // 自作のダイスロボ。セットの識別番号ごとに色・バイザー・装備を組み合わせる。
+  const paint=[
+    ['#77d547','#168665','#eaff86'],['#ff793e','#cc304d','#fff28d'],['#4acffe','#2772d4','#fff0ad'],
+    ['#ffdb39','#f28222','#40e4d7'],['#ff9664','#c64161','#ffe66d'],['#e398ff','#7656dc','#80f8ff'],
+    ['#9871ef','#502f9d','#86ffee'],['#95c8df','#4051a3','#ffc128'],['#64a9fd','#3854c0','#ffe069'],
+    ['#7ce9fb','#517be9','#ffafc7'],['#ffc04b','#c75227','#57e6db'],['#95e567','#1b9574','#ffd855'],
+    ['#ff6a48','#bf234b','#8df8ff'],['#83f4fa','#427ac9','#f1faab'],['#fff267','#ee8020','#99a7ff'],
+    ['#cebbab','#765048','#b4f1e7'],['#cc88ff','#7723ad','#b2fa6d'],['#56c7ef','#1a4b96','#ffa1a0'],
+    ['#ff95ca','#c83b83','#86e9ff'],['#9780ec','#512d92','#80f7fb'],['#a6c1d9','#526780','#e4fe75'],
+    ['#2ee1ae','#1782a4','#ffdd54'],['#ffb2b7','#e95588','#aeffe2']
+  ];
+  const block='M0 -12 4 -4 12 0 4 4 0 12 -4 4 -12 0 -4 -4Z';
+  const spark=(x,y,r,c)=>`<path transform="translate(${x} ${y}) scale(${r})" d="${block}" fill="${c}"/>`;
+  function robotGraphic(id,seat,state='normal') {
+    const n=products.findIndex(k=>k.id===id),[sun,shade,gem]=paint[n]||paint[0],u='bot'+seat;
+    const metal=`url(#${u}a)`,glass=`url(#${u}b)`,rubber='#203452',ivory='#fffdf3';
+    const crown=[
+      `<path d="M98 62 76 18l34 18 16-26 12 28 34-18-16 46Z" fill="${gem}"/><path d="M118 40l8-12 8 12-8 11Z" fill="${shade}"/>`,
+      `<ellipse cx="120" cy="31" rx="51" ry="13" transform="rotate(-9 120 31)" fill="none" stroke="${rubber}" stroke-width="14"/><ellipse cx="120" cy="31" rx="51" ry="13" transform="rotate(-9 120 31)" fill="none" stroke="${gem}" stroke-width="7"/>`,
+      `<path d="M118 62 95 25l22 7L131 8l9 32 27-9-23 35Z" fill="${gem}"/>`,
+      `<path d="M120 59V24" stroke-width="8"/><circle cx="120" cy="22" r="13" fill="${gem}"/><circle cx="116" cy="18" r="4" fill="white" stroke="none"/>`,
+      `<path d="M114 57V28" stroke-width="8"/><path fill="${gem}" d="M111 29Q64 51 62 27T111 21Q165-5 167 20T111 29Z"/><circle cx="113" cy="25" r="9" fill="${metal}"/>`,
+      `<path d="M75 62 80 34 101 27 99 47 121 13 130 46 157 20 157 60Z" fill="${gem}"/>`
+    ][n%6];
+    const eyes=state==='hurt'?`<path d="m88 94 17 10-17 9m64-19-17 10 17 9" stroke="white" stroke-width="7" fill="none"/>`:
+      state==='win'||n%5===4?`<path d="M85 107q11-23 22 0m25 0q11-23 22 0" stroke="#e1ffff" stroke-width="7" fill="none"/>`:
+      [96,145].map(x=>`<rect x="${x-9}" y="87" rx="9" width="18" height="29" fill="${gem}" stroke="none"/><circle cx="${x-2}" cy="94" r="5" stroke="none" fill="white"/>`).join('');
+    const fin=[`M59 121 25 91 25 68 47 76 44 51 67 61Z`,`M55 122Q17 96 35 53L67 74Z`,`M65 117 34 109 10 66 47 80 28 48 67 77Z`][Math.floor(n/3)%3];
+    const limb=mirror=>`<g transform="${mirror?'translate(240) scale(-1 1)':''}">
+        <path d="${fin}" fill="${metal}"/><path d="M56 70 70 86 60 128 41 117 36 91Z" fill="${gem}"/>
+        <g transform="translate(78 202) rotate(11)">
+          <path d="M-15-11 -13 4 20 5 17-14Z" fill="${rubber}"/><rect x="-25" y="-1" width="49" height="26" rx="11" fill="${metal}"/>
+          <path d="M-23 16 Q0 22 23 16L20 25Q0 29-21 24Z" fill="${rubber}"/>
+          <path d="M-14 7H-3" stroke="white" stroke-width="5"/>
+        </g></g>`;
+    const hand=mirror=>`<g transform="${mirror?'translate(240) scale(-1 1)':''}">
+        <path d="M84 154Q58 182 44 156" fill="none" stroke-width="23"/><path d="M84 154Q58 182 44 156" fill="none" stroke="#cedcea" stroke-width="11"/>
+        <g transform="translate(40 ${mirror?148:158}) rotate(-24)">
+          <rect x="-14" y="8" width="34" height="25" rx="9" fill="${gem}"/>
+          <rect x="-22" y="-23" width="46" height="43" rx="15" fill="${metal}"/>
+          <path d="M-13-9q1-6 10-6" stroke="white" stroke-width="5" fill="none"/>
+          <rect x="11" y="-5" width="16" height="23" rx="8" fill="${sun}"/>
+        </g></g>`;
+    const stud=(x,y)=>`<circle cx="${x}" cy="${y}" r="3.5" fill="${rubber}" stroke="none"/>`;
+    return `<svg class="pilot" viewBox="0 0 240 244" role="img" aria-label="${side(seat)}のダイスロボ">
+      <defs>
+        <linearGradient id="${u}a" x1=".15" y1=".1" x2=".55" y2="1">
+          <stop stop-color="${ivory}"/><stop offset=".19" stop-color="${sun}"/><stop offset=".63" stop-color="${sun}"/><stop offset=".64" stop-color="${shade}"/><stop offset="1" stop-color="${shade}"/>
+        </linearGradient>
+        <linearGradient id="${u}b" x2="0" y2="1"><stop stop-color="#294764"/><stop offset=".68" stop-color="#101d37"/><stop offset="1" stop-color="#213857"/></linearGradient>
+      </defs>
+      <g stroke="${rubber}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="${seat?'translate(240 0) scale(-1 1)':''}">
+        ${limb(false)}${limb(true)}
+        <path fill="${metal}" d="M70 145Q113 119 163 144L168 178 155 201Q123 214 83 199L70 179Z"/>
+        <path d="M81 169Q119 187 158 169" stroke="#fff9" stroke-width="9" fill="none"/>
+        <rect x="99" y="154" width="42" height="42" rx="11" transform="rotate(9 120 175)" fill="${ivory}"/>
+        ${stud(111,165)}${stud(129,185)}${n%2?stud(111,185)+stud(129,165):stud(120,175)}
+        <g transform="rotate(${seat?5:-4} 120 102)">
+          ${crown}
+          <rect x="47" y="47" width="145" height="105" rx="${n%3===2?44:32}" fill="${metal}" stroke-width="6"/>
+          <path d="M61 80Q64 57 89 57H121" stroke="${ivory}" stroke-width="6" fill="none"/>
+          <rect x="64" y="72" width="116" height="66" rx="${n%3===0?22:31}" fill="${glass}"/>
+          <path d="M76 96q5-16 22-16h49" stroke="#679bb5" stroke-width="4" fill="none" opacity=".75"/>
+          <g class="blink">${eyes}</g>
+          <path d="M114 118q6 7 13 0" stroke="#fffde9" stroke-width="4" fill="none"/>
+          <path d="M80 118h7m67 0h7" stroke="#ff8491" stroke-width="5"/>
+          <path d="M133 49h37l-16 19h-13Z" fill="${gem}" stroke-width="3"/>
+        </g>
+        ${hand(false)}${hand(true)}
+      </g>
+    </svg>`;
+  }
+  function landscape() {
+    const cloud=(x,y,k)=>`<path fill="#fffdf1" transform="translate(${x} ${y}) scale(${k})" d="M0 32Q0 10 28 14Q35-16 65-5Q80-3 83 17Q115 12 116 33Z"/>`;
+    return `<svg class="land" viewBox="0 0 1000 350" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="sk" x2="0" y2="1"><stop stop-color="#64c6fa"/><stop offset=".8" stop-color="#dcf7f5"/></linearGradient>
+        <linearGradient id="field" x2="0" y2="1"><stop stop-color="#56cfb4"/><stop offset="1" stop-color="#2588ab"/></linearGradient>
+        <pattern id="tiles" width="80" height="50" patternUnits="userSpaceOnUse"><path d="M40 0 80 25 40 50 0 25Z" fill="none" stroke="#d1fff2" stroke-width="1.5" opacity=".3"/></pattern>
+      </defs>
+      <path fill="url(#sk)" d="M0 0h1000v350H0z"/>
+      ${cloud(-50,76,1.6)}${cloud(294,31,.85)}${cloud(585,95,1.2)}${cloud(890,40,1.7)}${cloud(400,140,.85)}
+      <path fill="#96d6d7" d="M0 171Q60 112 142 175Q220 60 310 166Q370 85 434 166Q553 98 630 166Q720 46 828 156Q892 87 1000 136V260H0Z"/>
+      <path fill="#5bb5bb" d="M0 162Q130 79 221 172T400 180Q493 127 592 199Q688 101 755 159Q880 96 1000 149V258H0Z"/>
+      <path fill="#259ba7" d="M0 160Q500 268 1000 160V255H0Z"/>
+      ${Array.from({length:45},(_,i)=>`<circle cx="${i*23}" cy="${221-50*((i-22)/22)**2}" r="${5+i%4}" fill="${['#aff18c','#ffd75b','#ff8d87','#b1edff'][i%4]}"/>`).join('')}
+      <path fill="url(#field)" d="M0 189Q500 286 1000 189V350H0Z"/>
+      <path d="M0 189Q500 286 1000 189" fill="none" stroke="#ffffbf" stroke-width="11"/>
+      <path fill="url(#tiles)" d="M0 199Q500 296 1000 199V350H0Z"/>
+      <path d="M0 11Q500 189 1000 11" fill="none" stroke="#fffce0" stroke-width="3"/>
+      ${Array.from({length:26},(_,i)=>`<path fill="${['#ffe56f','#fffefb','#fb7959','#2dbcb1'][i%4]}" d="M${i*40-12} ${12+89*(1-((i-12.5)/12.5)**2)}l29 ${8-i*.64}-15 24Z"/>`).join('')}
+      ${[[73,143],[367,118],[623,149],[917,118],[460,54],[538,176],[172,76],[836,76]].map(([x,y],j)=>spark(x,y,.52+(j%3)*.21,j%2?'#fff':'#fffa8c')).join('')}
+    </svg>`;
+  }
   const tones=['#63daca','#ff9e75'];
   const colors={草:'#b8eb99',炎:'#ffad8d',水:'#a4dcff',雷:'#ffdb58',超:'#d5c2fa',闘:'#efb18c',悪:'#ced3e6',鋼:'#bdcddd',空:'#abebef',無:'#fff',竜:'#ffc89a',進:'#c6ef8e'};
   const readings={草:'くさ',炎:'ほのお',水:'みず',雷:'かみなり',超:'ちょう',闘:'とう',悪:'あく',鋼:'はがね',空:'そら',竜:'ドラゴン',無:'むしょく',進:'しんか'};
@@ -1744,7 +2330,7 @@ function diceMusic(name) {
     noticeTimer=setTimeout(()=>{notice.textContent=''},2800);
   }
   $('#top').innerHTML=`<div class="brand"><span class="logo">${cube('#ffcf50',3)}</span><div><h1>ダイス作戦ノート</h1><small>プラコロ用　・　非公式</small></div></div>
-    <div class="switch pages"><button data-act="page" data-key="direction" aria-pressed="true">向きつき対戦</button><button data-act="page" data-key="digital" aria-pressed="false">簡易対戦</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="speaker" data-act="sound" aria-label="音の設定"></button><button class="help" data-act="help">${symbols.help}使い方</button>`;
+    <div class="switch pages"><button data-act="page" data-key="duel" aria-pressed="true">ワザバトル</button><button data-act="page" data-key="direction" aria-pressed="false">出目パズル</button><button data-act="page" data-key="digital" aria-pressed="false">簡易版</button><button data-act="page" data-key="physical" aria-pressed="false">実物ノート</button></div><button class="speaker" data-act="sound" aria-label="音の設定"></button><button class="help" data-act="help">${symbols.help}使い方</button>`;
 
   const sound=(()=>{
     let ctx,bus,enabled=false,music=true,fx=true,volume=40;
@@ -1891,11 +2477,123 @@ function diceMusic(name) {
     mobile=0;
     sheet.close();setup();
   }
+
+  function stageArt(attacker=-1,line=null) {
+    const ended=game&&game.done!==null,won=ended&&typeof game.done==='number'?game.done:-1;
+    const flying=arenaPhase==='flying';
+    const pop=(label,css)=>`<b class="floatnum ${css}">${label}</b>`;
+    const fighter=j=>{
+      const hp=game?.hp[j]??120,team=plans[j],active=attacker===j,win=won===j;
+      const harm=line?(active?line.loss:line.damage):0,heal=line&&active?line.heal:0;
+      const act=win?'win':harm?'hurt':active&&line?.success?'charge':'';
+      const label=win?'かち！':harm?`−${harm}`:heal?'＋'+heal:'';
+      return `<div class="fighter side${j} ${active?'now':''} ${act}">
+        <div class="hpcard"><div class="hpname"><strong>${side(j)}</strong><b>${playerName(team)}</b><span>HP <strong class="health">${hp}</strong></span></div>
+          <div class="hpline"><div class="${hp<=30?'red':hp<=60?'orange':''}" style="width:${hp/1.2}%"></div></div>
+        </div>
+        <span class="hoverpad"></span>
+        <div class="actor">${robotGraphic(team.cfg.id,j,act)}</div>
+        ${game?`<span class="affinity">弱点 ${pip(game.weak[j])}</span>`:''}
+        ${label?pop(label,win?'winner':harm?'loss':'gain'):''}
+      </div>`;
+    };
+    const tag=ended?(won>=0?'★':'終了'):line?(line.success?line.damage?'HIT':'☆':'…'):'VS';
+    return `<section class="sky ${flying?'tossing':''} ${ended?'finish':''}" aria-label="バトルステージ">
+      ${landscape()}${fighter(0)}${fighter(1)}
+      ${ended?`<span class="confetti">${Array.from({length:24},(_,i)=>`<i style="left:${3+(i*37)%95}%;top:${4+(i*19)%74}%;background:${['#ffdf4e','#ff7c5b','#7d62df','#fff'][i%4]};transform:rotate(${i*31}deg)"></i>`).join('')}</span>`:''}
+      ${!flying?`<span class="versus${line?' outcome':''}">${tag}</span>`:''}
+      ${line?.damage?`<span class="shoot from${line.turn}"><i></i></span>`:''}
+      ${flying?'<div class="felt"><canvas id="throwfield" role="img" aria-label="ダイスをふっています"></canvas></div>':''}
+    </section>`;
+  }
+
+  // 対戦ロジックとは独立した図鑑ラベル。選んだ2組だけを日本語名と全国番号で照合する。
+  const dexIds={S01:1,S02:4,S03:7,S04:25,S05:133,S06:151,S07:94,S08:376,S09:448,S10:334,S11:149,
+    T01a:127,T01b:146,T01c:144,T01d:145,T01e:95,T01f:88,T02a:658,T02b:957,T02c:302,T02d:306,T02e:384,T02f:113};
+  const dexCache=new Map();
+  let dexTimer;
+  function matchesLabel(row,id) {
+    return row?.number===dexIds[id]&&row.jp===kits[id].name&&typeof row.en==='string'&&/^[A-Za-z]{2,20}$/.test(row.en);
+  }
+  async function speciesLabel(id) {
+    const number=dexIds[id],key='dicebook:dex:1:'+number;
+    if(!number)return null;
+    try {
+      const cached=JSON.parse(localStorage.getItem(key));
+      if(matchesLabel(cached,id)&&Date.now()>=cached.at&&Date.now()-cached.at<30*86400000)return cached;
+    }catch{}
+    const cancel=new AbortController(),timer=setTimeout(()=>cancel.abort(),4200);
+    try{
+      const response=await fetch('https://pokeapi.co/api/v2/pokemon-species/'+number+'/',{
+        credentials:'omit',referrerPolicy:'no-referrer',signal:cancel.signal,redirect:'error'
+      });
+      if(!response.ok)return null;
+      const data=await response.json();
+      const label=lang=>data.names.find(n=>n.language.name===lang)?.name;
+      const row={number:data.pokedex_numbers.find(p=>p.pokedex.name==='national')?.entry_number,
+        jp:label('ja-Hrkt')||label('ja'),en:label('en'),at:Date.now()};
+      if(data.id!==number||!matchesLabel(row,id))return null;
+      try{localStorage.setItem(key,JSON.stringify(row))}catch{}
+      return row;
+    }catch{return null}finally{clearTimeout(timer)}
+  }
+  function loadLabels() {
+    clearTimeout(dexTimer);
+    dexTimer=setTimeout(()=>{
+      const labels=document.querySelectorAll('[data-dex]');
+      for(const el of labels) {
+        const id=el.dataset.dex;
+        if(!dexCache.has(id))dexCache.set(id,speciesLabel(id));
+        dexCache.get(id).then(row=>{
+          if(!el.isConnected)return;
+          el.dataset.status=row?'ok':'offline';
+          if(!row)return;
+          el.textContent=`No.${String(row.number).padStart(4,'0')}　${row.en}`;
+          el.title='PokéAPIで照合　'+row.jp;
+          el.closest('.team').querySelector('option:checked').textContent=row.jp;
+        });
+      }
+    },250);
+  }
+  function duelSetup(issue) {
+    arenaPhase='setup';
+    const select=j=>{
+      const p=plans[j],m=playerName(p);
+      return `<div class="team side${j}">
+        <label><span>${side(j)} のセット</span>
+        <div class="dexinfo"><select data-input="product" data-key="${j}" aria-label="${side(j)}のセット">${products.filter(k=>!k.steps).map(k=>`<option value="${k.id}"${toggle(k.id===p.cfg.id)}>${k.name}</option>`).join('')}</select>
+          <small class="dex" data-dex="${p.cfg.id}">ずかん　No.${String(dexIds[p.cfg.id]).padStart(4,'0')}</small></div></label>
+        <button class="text" data-act="edit" data-key="${j}" aria-label="${m}の組みかえ">${symbols.edit} 組みかえ</button></div>`;
+    };
+    app.innerHTML=`<div class="battle lobby">
+      <div class="headline"><div><h2>ワザバトル！</h2><p>ワザを 1つ きめてから、ダイスを ふろう！</p></div>
+        ${pick('mode',mode,[['cpu',symbols.robot+'CPUと対戦'],['pair',symbols.pair+'ふたりで対戦']],'modes')}</div>
+      ${stageArt()}
+      <div class="teams">${select(0)}${select(1)}</div>
+      ${issue.map(msg=>`<p class="warning">${msg}</p>`).join('')}
+      <div class="startrow"><div><b>さきにやる人</b>${pick('first',first,[['draw','くじびき'],['0','1P'],['1',side(1)]])}</div>
+        <button class="launch" data-act="start"${off(issue.length)}>${symbols.dice} バトルスタート ${symbols.arrow}</button>
+      </div>
+      <div class="extras"><button class="text" data-act="special">${symbols.star}特殊ワザをためす</button>
+        <button class="text" data-act="teamsheet">${symbols.dice}ダイスとワザ</button>
+        <label class="realcheck"><input type="checkbox" data-input="byHand"${on(byHand)}>実物の出目を入力</label></div>
+      <p class="fine">スタート・たんけん 全23セット ・ ワザ207件　<br class="mobilebr">図鑑照合　PokéAPI ・ 絵はオリジナルです。</p>
+      <button class="ref text" data-act="sources">資料・計算のしかた</button></div>`;
+  }
+  function teamSheet() {
+    showSheet('ダイスとワザ',plans.map((p,j)=>`<h3>${side(j)}　${title(kits[p.cfg.id])}</h3><p>${noteFor(p)}</p>
+      ${rowsFor(p,0).map(m=>moveSummary(m,game?.dice[j]||p.dice)).join('')}${diceRows(game?.dice[j]||p.dice)}`).join('<hr>')+
+      '<p>割合はふつうの3個でエネがそろう確率だよ。</p>','<button class="primary" data-act="close">もどる</button>');
+  }
   function setup() {
-    sound.stop();entry=null;game=null;
-    document.querySelectorAll('.pages button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===(directional?'direction':digital?'digital':'physical'))));
+    cancelDuel();sound.stop();entry=null;game=null;
+    document.body.classList.toggle('arena',arena);
+    document.body.classList.remove('inbattle');
+    document.querySelectorAll('.pages button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===currentPage())));
     const issue=digital?plans.map((p,i)=>puzzle.check(p,directional)?side(i)+'　'+puzzle.check(p,directional):'').filter(Boolean):[];
-    app.innerHTML=`<section class="intro"><div><h2>${digital?'出目パズル対戦 <small class="variant">独自ルール</small>':'実物で対戦を記録'}</h2><p>${directional?'向きと出目を見て、ダイスをワザに分けよう。先攻の最初は2個！':digital?'振ったダイスを分けて、いくつのワザを出せるかな？':'手元のセットをえらぼう。おすすめから始められるよ。'}</p></div>
+    clearTimeout(dexTimer);
+    if(arena){duelSetup(issue);loadLabels();return}
+    app.innerHTML=`<section class="intro"><div><h2>${digital?'出目パズル対戦 <small class="variant">独自ルール</small>':'実物で対戦を記録'}</h2><p>${directional?'先にふる遊びです。出目を見てダイスを分けよう。':digital?'振ったダイスを分けて、いくつのワザを出せるかな？':'手元のセットをえらぼう。おすすめから始められるよ。'}</p></div>
       ${pick('mode',mode,[['cpu',symbols.robot+(digital?'CPUと対戦':'CPUに相談')],['pair',symbols.pair+(digital?'ふたりで対戦':'ふたりで記録')]],'modes')}</section>
       ${directional?`<div class="specialbar"><button class="text" data-act="special">${symbols.star}特殊ワザをためす ${symbols.arrow}</button><span>連続攻撃・振り直し など</span></div>`:''}
       ${pick('mobile',mobile,plans.map((p,i)=>[i,side(i)+'　'+playerName(p)]),'mobilepick')}
@@ -2065,7 +2763,7 @@ function diceMusic(name) {
       ${!fromBook&&m?`<label class="field">先に1枚えらぶ<select data-input="mathmove">
         ${list.map((x,j)=>`<option value="${j}"${toggle(index===j)}${off(!math.supports(x))}>${x.name}${math.supports(x)?'':'（対象外）'}</option>`).join('')}</select></label>`:''}
       ${form}
-      ${skip.length?`<p class="warning">試算の対象外　${skip.map(x=>x.name).join('、')}。向きつき対戦では決定後に判定します。</p>`:''}
+      ${skip.length?`<p class="warning">試算の対象外　${skip.map(x=>x.name).join('、')}。出目パズルでは決定後に判定します。</p>`:''}
       <small>1回の数値だけを比較します。向きの確率、相手の特殊効果や複数手の処理は含めません。対戦や記録のHPには反映しません。</small>`,
       `<button class="primary" data-act="${fromBook?'mathreturn':'close'}">${fromBook?'記入に戻る':'とじる'}</button>`,same);
   }
@@ -2182,7 +2880,7 @@ function diceMusic(name) {
     showSheet('出目パズルのあそび方',`<div class="reader">
       <h3>1　画面だけで遊べます</h3>
       <p>「CPUと対戦」か「ふたりで対戦」をえらび、対戦スタート。おすすめはセットの中から計算します。「組みかえ」でワザやダイスを変えられます。</p>
-      <p>「特殊ワザをためす」なら7組から選べます。向きつき対戦は23セット・207件。「1手の試算」は追加の抽選がいらない123件用です。</p>
+      <p>「特殊ワザをためす」なら7組から選べます。出目パズルは23セット・207件。「1手の試算」は追加の抽選がいらない123件用です。</p>
       <p>音を出したいときは、上のスピーカーを押してオンにします。BGMと効果音は別々に切り替えられます。</p>
       <h3>2　ダイスの出目を分けよう</h3>
       <p>振ってから、出せるワザをタップ。別のダイスが残れば、同じ番にもうひとつ選べます。どのダイスを使うかは自動で割り当てます。同じワザは1度まで。もう一度タップするとはずせます。</p>
@@ -2191,7 +2889,7 @@ function diceMusic(name) {
       <p>迷ったら「おまかせ」。選んだワザをまとめて決定します。出せなければ交代です。相手のHPを0にしたら勝ち。CPUの番は自動です。ふたりなら交代で同じ画面を使ってね。</p>
       <h3>このパズルだけのルール</h3>
       <p>プラコロの実物とは手順も判定も異なります。攻撃で相手の弱点をつくと20を足します。エレキラッシュは対象外です。</p>
-      <h3>向きつき対戦</h3>
+      <h3>出目パズル</h3>
       <p>先攻の最初だけ2個。いつもは3個です。少ない番は使うダイスを自分で変えられます。ダイスといっしょに向きが1つ決まり、同じ番に選ぶワザすべてで使います。前の自分の番に出したワザは1回休み。出せなければ「交代する」で次の番に戻ります。</p>
       <p>向きと出目の両方を見て、出すワザを決めよう。エネの数で変わる追加分は、そのワザに割り当てた分を数えます。複数なら「決定」の横の合計を見てね。個数の増減は次の番だけ。増えたら同じダイスでもう1周、0個なら向きだけです。</p>
       <h3>特殊ワザを出してみよう</h3>
@@ -2199,13 +2897,300 @@ function diceMusic(name) {
       <p>相手の出目を振り直させるときは、画面に出た人が対象を選びます。CPUの出目も選べるよ。自分の向きを振り直せる番は、決定の前に使ってね。「へんげぎり」はダイス1個のチップを手持ちから交換できます。</p>
       <p>「ねらう1枚」が出たら、振る前に選びます。足りなければ交代。そろえば残りも使えます。「そそのかす」で指定された番はその1枚だけ。反射は相手が最後に選んだワザの基本値を使います。</p>
       <h3>簡易対戦</h3><p>全員毎回3個。前の番のワザも使えます。向きや個数変更は使いません。</p>
-      <p>簡易対戦の軽減は合計に1回だけ。反射や振り直しは向きつき対戦で使えます。どちらも回復は最大120まで、反動は回復後に引きます。対象外と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
+      <p>簡易対戦の軽減は合計に1回だけ。反射や振り直しは出目パズルで使えます。どちらも回復は最大120まで、反動は回復後に引きます。対象外と書かれたワザは選べません。同時に0、または120手で決着しなければ勝敗はつけません。</p>
       <p>実物入力のときは、人の番だけ最初の出目を入力します。追加抽選や振り直しは画面にまかせてね。実物のルールに沿って対戦を記録したいときは「実物ノート」へ。</p></div>`,
       `<button class="quiet" data-act="sources">資料と確率</button><button class="primary" data-act="close">わかった</button>`);
   }
   function confirmEnd(next) {
     temporary=next;
     showSheet('対戦をやめますか？','<p>今回の対戦はここで終わります。選んだセットと組み合わせは残ります。</p>',footer('対戦をやめる','confirm'));
+  }
+
+  // 表示専用の乱数列を用い、描画のフレーム数が対戦の抽選に影響しないようにする。
+  function motionRandom() {
+    let seed=crypto.getRandomValues(new Uint32Array(1))[0];
+    return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  }
+  function paintDice(ctx,sim,faces,w,h) {
+    ctx.clearRect(0,0,w,h);
+    const r=sim.unit;
+    for(const b of sim.bodies) {
+      ctx.fillStyle=`rgba(0,28,53,${.36/(1+b.z/r)})`;
+      ctx.beginPath();ctx.ellipse(b.x+3,b.y+r*.91,r*1.29,r*.56,0,0,Math.PI*2);ctx.fill();
+    }
+    for(const [i,b] of [...sim.bodies.entries()].sort((a,b)=>a[1].z-b[1].z||a[1].y-b[1].y)) {
+      const dir=i===faces.length-1&&game.pose!==-1;
+      const rise=Math.max(0,Math.min(b.z*.61,b.y-r*1.74));
+      const polygons=Notebook.cubeFaces(b).sort((a,b)=>a.surface-b.surface);
+      for(const f of polygons) {
+        const value=faces[i][f.index];
+        const tint=dir?'#ffda49':colors[value[0]]||'#ffffff';
+        ctx.save();
+        ctx.transform(f.u*r/100,f.v*r/100,f.a*r/100,f.d*r/100,b.x+f.x*r,b.y-rise+f.y*r);
+        ctx.fillStyle=f.surface>2.7?dir?'#ffe773':'#fffefa':dir?'#fea530':'#97c0db';
+        ctx.strokeStyle='#132e51';ctx.lineWidth=6;
+        ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(89,0);ctx.quadraticCurveTo(100,0,100,11);
+        ctx.lineTo(100,89);ctx.quadraticCurveTo(100,100,89,100);ctx.lineTo(11,100);
+        ctx.quadraticCurveTo(0,100,0,89);ctx.lineTo(0,11);ctx.quadraticCurveTo(0,0,11,0);ctx.fill();ctx.stroke();
+        ctx.beginPath();ctx.arc(50,50,39,0,Math.PI*2);
+        ctx.fillStyle=tint;ctx.fill();
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#122b49';
+        ctx.font=`900 ${value.length===1?60:41}px system-ui,sans-serif`;ctx.fillText(value,50,54,90);
+        ctx.restore();
+      }
+    }
+  }
+  let frame=0,rollSim=null,rollingNames=[],actionTimer=null,arenaPhase='';
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function cancelDuel() {
+    clearTimeout(actionTimer);clearTimeout(cpuTimer);cancelAnimationFrame(frame);
+    actionTimer=null;frame=0;
+  }
+  function later(fn,ms) {
+    clearTimeout(actionTimer);
+    const active=game;
+    actionTimer=setTimeout(function run(){
+      if(game!==active||!arena)return;
+      if(sheet.open||document.hidden){actionTimer=setTimeout(run,150);return}
+      fn();
+    },reduced()&&ms<1000?Math.min(ms,200):ms);
+  }
+  function animateThrow(moving=null) {
+    arenaPhase='flying';sound.start('roll');duelView();
+    const box=$('#throwfield'),ctx=box.getContext('2d');
+    const dims=box.getBoundingClientRect(),size=Math.min(2,window.devicePixelRatio||1);
+    const width=dims.width,height=dims.height;
+    box.width=Math.round(width*size);box.height=Math.round(height*size);
+    ctx.scale(size,size);
+    const faces=game.ids.map(i=>game.dice[game.turn][i]),tops=game.indices.slice();
+    if(game.pose!==-1) {faces.push(['立','逆','仰','伏','左','右']);tops.push(game.pose)}
+    const previous=rollSim&&Math.abs(rollSim.width-width)<1?rollSim.bodies:[];
+    const sim=Notebook.toss(width,height,tops,motionRandom(),previous,moving);
+    rollSim=sim;sim.width=width;
+    rollingNames=faces.map((d,i)=>d[tops[i]]);
+    const start=performance.now(),active=game;
+    function paint(now) {
+      if(active!==game||arenaPhase!=='flying')return;
+      const end=sim.advance(reduced()?sim.duration:Math.max(0,now-start));
+      paintDice(ctx,sim,faces,width,height);
+      if(!end){frame=requestAnimationFrame(paint);return}
+      box.dataset.faces=rollingNames.join(',');
+      box.dataset.showing=sim.bodies.map((b,i)=>faces[i][Notebook.cubeFaces(b).sort((a,b)=>b.surface-a.surface)[0].index]).join(',');
+      box.setAttribute('aria-label',rollingNames.join('、'));
+      later(afterRoll,400);
+    }
+    frame=requestAnimationFrame(paint);
+  }
+
+  function startDuel() {
+    cancelDuel();notice.textContent='';
+    document.body.classList.add('inbattle');
+    game=duel.start(plans,first==='draw'?Math.floor(Math.random()*2):Number(first));
+    rounds=[];historyOpen=false;sound.begin();newChoice();window.scrollTo(0,0);
+  }
+  function newChoice() {
+    manual=[];manualPose=null;targets=[];chipEdit=null;rollSim=null;
+    arenaPhase=game.called>=0?'locked':'choose';
+    duelView();
+    if(arenaPhase==='choose'&&!duel.choice(game)){later(()=>displayResult(duel.skip(game)),750);return}
+    if(computer())later(()=>{
+      if(game.called<0)callOne(duel.choice(game).i);
+      else launchDice();
+    },640);
+  }
+  function callOne(i) {
+    game=duel.declare(game,i);arenaPhase='locked';
+    // 抽選前なら人は使用するダイスを選び直せる。
+    duelView();
+    if(computer())later(launchDice,750);
+  }
+  function launchDice() {
+    const hand=byHand&&!computer();
+    game=duel.roll(game,hand?manual:null,Math.random,manualPose,true);
+    animateThrow();
+  }
+  function afterRoll() {
+    if(game.pending) {
+      if(mode==='cpu'&&game.turn===0) {
+        arenaPhase='redirectCPU';duelView();
+        later(()=>changeFaces(puzzle.redirectPick(game)),620);
+      } else {arenaPhase='target';duelView()}
+      return;
+    }
+    const x=duel.preview(game);
+    if(game.retry&&x.ok) {
+      if(!computer()){arenaPhase='retry';duelView();return}
+      if(puzzle.wantsRetry(game)){later(redoPose,360);return}
+    }
+    afterRetry();
+  }
+  function changeFaces(js) {
+    game=puzzle.redirect(game,js);targets=[];animateThrow(js);
+  }
+  function redoPose() {
+    game=puzzle.retryPose(game);animateThrow([game.indices.length]);
+  }
+  function afterRetry() {
+    const x=duel.preview(game);
+    if(!computer()&&(x.change||x.other.lock||x.other.choose&&puzzle.pinTargets(game).length)){
+      arenaPhase='effect';duelView();return;
+    }
+    finishChoice();
+  }
+  function finishChoice() {
+    const lock=$('#lockcard');
+    displayResult(duel.finish(game,Math.random,lock?Number(lock.value):null,computer()?undefined:chipEdit));
+  }
+  function displayResult(result) {
+    rounds.push(result.line);game=result.state;
+    arenaPhase='result';sound.action(result.line,game.done);duelView();
+    if(game.done===null)later(newChoice,1500);
+  }
+  function duelAction(act,v) {
+    if(!game||!arena||sheet.open)return;
+    const j=Number(v);
+    if(act==='duelexit'){if(game.done===null)confirmEnd(setup);else setup();return}
+    if(game.done!==null){if(act==='duelagain')startDuel();return}
+    if(arenaPhase==='result'&&act==='duelnext'){clearTimeout(actionTimer);newChoice();return}
+    if(arenaPhase==='target'){
+      if(act==='dueltarget') {
+        if(targets.includes(j))targets=targets.filter(k=>k!==j);
+        else targets=[...targets,j].slice(-game.pending);
+        duelView();
+      } else if(act==='duelredirect'&&targets.length===game.pending)changeFaces(targets);
+      return;
+    }
+    if(computer())return;
+    if(arenaPhase==='choose'){
+      if(act==='duelmove'&&duel.accepts(game,j))callOne(j);
+      if(act==='duelauto'&&duel.choice(game))callOne(duel.choice(game).i);
+      return;
+    }
+    if(arenaPhase==='locked') {
+      const human=byHand;
+      if(act==='duelroll'){launchDice();return}
+      if(act==='duelface'&&human){
+        const [pos,face]=v.split('.');manual[pos]=face;
+      }else if(act==='duelpose'&&human)manualPose=j;
+      else if(act==='dueldie'){
+        const rem=game.ids.length%3;
+        game=puzzle.chooseDice(game,game.ids.slice(0,-rem).concat(rem===2?[0,1,2].filter(i=>i!==j):[j]));
+        manual=[];manualPose=null;
+      }
+      duelView();return;
+    }
+    if(arenaPhase==='retry') {
+      if(act==='duelretry')redoPose();
+      if(act==='duelhold')afterRetry();
+    }
+    if(arenaPhase==='effect') {
+      if(act==='duelchip') {chipEdit=j<0?null:{id:j,row:game.dice[game.turn][j].slice()};duelView()}
+      if(act==='duelapply')finishChoice();
+    }
+  }
+  function faceBar(faces,pose) {
+    return `<div class="facebar">${faces.map(pip).join('')}<b>${puzzle.poseName(pose)}</b></div>`;
+  }
+  function duelManual() {
+    return `<div class="entrydice">${game.ids.map((id,j)=>`<div class="manualrow"><b>${id+1}</b>${[...new Set(game.dice[game.turn][id])].map(f=>`<button data-act="duelface" data-key="${j}.${f}" aria-pressed="${manual[j]===f}">${pip(f)}</button>`).join('')}</div>`).join('')}
+      ${game.effects[game.turn].force==null?`<div class="choosepose">${math.postures.map((name,j)=>`<button data-act="duelpose" data-key="${j}" aria-pressed="${manualPose===j}">${name}</button>`).join('')}</div>`:''}</div>`;
+  }
+  function moveGrid() {
+    const p=game.turn,rec=duel.choice(game);
+    return `<div class="pickline"><h2>${computer()?'CPUが かんがえ中…':rec?'ワザを 1つ えらぼう！':'この番は おやすみ'}</h2>
+      ${computer()||!rec?'':`<button class="text" data-act="duelauto">${symbols.star} おまかせ</button>`}</div>
+      <div class="moves">${game.hands[p].map((m,i)=>{
+        const {chance}=duel.forecast(game,i),allowed=duel.accepts(game,i);
+        const reason=game.rest[p]&(1<<i)?'前の番':game.effects[p].lock&(1<<i)?'封じ':'相手待ち';
+        const base=puzzle.basic(m),hint=puzzle.specialHint(m);
+        const basic=base?'基本 '+base:'効果ワザ';
+        return `<button class="power${rec?.i===i?' rec':''}" data-act="duelmove" data-key="${i}" style="--tone:${colors[m.type]}"${off(!allowed||computer())}>
+         <span class="movetype">${m.type}</span><span class="grow"><b>${m.name}</b><small>${cost(m)} ${hint||basic}</small></span>
+         <strong>${allowed?percent(chance.p):reason}</strong></button>`;
+      }).join('')}</div>`;
+  }
+  function lockedView() {
+    const p=game.turn,m=game.hands[p][game.called],e=game.effects[p],n=game.ids.length;
+    const rem=n%3,tail=game.ids.slice(n-rem),by=byHand&&!computer();
+    const choice=!computer()&&rem>0;
+    const active=by&&(manual.filter(Boolean).length!==n||e.force==null&&manualPose==null);
+    return `<div class="lockedin"><div><small>${e.pin>=0?'あいての してい':'このワザに きめた！'}</small><h2>${m.name} ${cost(m)}</h2>
+        <p>エネがそろう確率　<b>${percent(duel.oddsFor(game,m).p)}</b>　${puzzle.specialHint(m)||'基本 '+puzzle.basic(m)}</p></div>
+      ${computer()?'<div class="robot">CPUが ふるよ！</div>':''}</div>
+      ${choice?`<div class="choosepack rollpack"><small>${n>3?'追加分':'使うダイス'}</small>${[0,1,2].map(j=>`<button data-act="dueldie" data-key="${j}" aria-pressed="${rem===2?!tail.includes(j):tail.includes(j)}">${j+1}番${rem===2?'を外す':n>3?'を足す':'を使う'}</button>`).join('')}</div>`:''}
+      ${by?duelManual():''}
+      ${computer()?'':`<button class="launch tossbtn" data-act="duelroll"${off(active)}>${symbols.dice} ${by?'出目を決める':'ダイスをふる！'}</button>`}`;
+  }
+  function briefDuel(line) {
+    const extras=[...line.messages.filter(s=>line.success||!s.includes('エネ不足')),...line.notes];
+    if(line.bonus)extras.unshift('弱点＋'+line.bonus);
+    if(line.blocked)extras.unshift('防いだ '+line.blocked);
+    if(line.guard)extras.push('次は'+line.guard+'軽減');
+    if(line.loss)extras.push('反動−'+line.loss);
+    if(line.ownDice)extras.push('次の自分'+puzzle.plusSign(line.ownDice)+'個');
+    if(line.otherDice)extras.push('次の相手'+puzzle.plusSign(line.otherDice)+'個');
+    return extras.join(' ・ ');
+  }
+  function resultLabel(line) {
+    if(!line.success)return line.reason;
+    return [line.damage?line.damage+'ダメージ':'',line.heal?'回復＋'+line.heal:'',!line.damage&&!line.heal?'せいこう！':''].filter(Boolean).join(' ・ ');
+  }
+  function duelPanel() {
+    if(arenaPhase==='choose')return moveGrid();
+    if(arenaPhase==='locked')return lockedView();
+    if(arenaPhase==='target')return targetsView().replaceAll('data-act="play','data-act="duel');
+    if(arenaPhase==='redirectCPU')return '<h2>CPUが ふりなおす出目を えらんでいるよ</h2>'+faceBar(game.faces,game.pose);
+    if(arenaPhase==='result') {
+      const line=rounds.at(-1),end=game.done;
+      const headline=typeof end==='number'?side(end)+' の かち！':end==='chain'?'連続の上限で未決着':end==='limit'?'120手で未決着':end==='range'?'個数の範囲外で未決着':'ひきわけ';
+      return `<div class="answer" data-success="${line.success}">
+        ${end!==null?`<h2 class="victory">${headline}</h2>`:''}
+        <div class="impact"><strong>${line.move?.name||'おやすみ'}</strong><b>${resultLabel(line)}</b></div>
+        ${line.move?faceBar(line.faces,line.pose):''}
+        <p>${briefDuel(line)}</p>
+        ${end===null?`<button class="text" data-act="duelnext">つぎは ${side(game.turn)} ${symbols.arrow}</button>`:
+        `<button class="launch" data-act="duelagain">もう一度あそぶ ${symbols.arrow}</button>`}</div>`;
+    }
+    const m=game.hands[game.turn][game.called];
+    if(arenaPhase==='flying')return `<div class="casting">${cube('#ffe165',3)}<h2>${m.name}！</h2>${cost(m)}</div>`;
+    const status=faceBar(game.faces,game.pose);
+    if(arenaPhase==='retry')return `${status}<div class="againrow"><button class="quiet" data-act="duelretry">向きをふりなおす（あと${game.retry}回）</button>
+      <button class="primary" data-act="duelhold">このまま！</button></div>`;
+    const x=duel.preview(game);
+    return `${status}${x.change?chipView().replaceAll('playchip','duelchip'):lockView(x.other.choose)}
+      <button class="launch" data-act="duelapply">これで決定 ${symbols.check}</button>`;
+  }
+  function duelView() {
+    const result=arenaPhase==='result',last=rounds.at(-1),p=result?last.turn:game.turn,e=game.effects[p];
+    const n=game.ids.length;
+    const alerts=[];
+    if(!result) {
+      if(e.force!=null)alerts.push(puzzle.poseName(e.force)+'に固定');
+      if(e.sleep)alerts.push('伏・横で失敗');
+      if(e.reroll&&!game.faces)alerts.push('相手がふりなおし');
+      if(e.immune)alerts.push('相手が攻撃を防ぐ');
+      if(e.threshold)alerts.push(e.threshold+'以下は防がれる');
+      if(e.float)alerts.push('横向きは防がれる');
+      if(game.guards[1-p])alerts.push('相手が'+game.guards[1-p]+'軽減');
+    }
+    const text=game.done!==null?'バトル終了':arenaPhase==='target'?side(1-p)+' が えらぶよ':side(p)+(result?' のけっか':' のばん！');
+    app.innerHTML=`<div class="battle matchview side${p}" data-phase="${arenaPhase}">
+      <div class="fightnav">
+        <button class="text" data-act="duelexit">${symbols.back}もどる</button>
+        <div class="turntag" aria-live="polite"><small>${result?last.number:game.number}手目</small><strong>${text}</strong></div>
+        <button class="text" data-act="teamsheet">${symbols.dice} 手もち</button>
+      </div>
+      ${stageArt(p,result?last:null)}
+      <div class="console" aria-live="polite">
+        ${result?'':`<div class="countbar">${game.number===1?'先攻さいしょ ・ ':''}ダイス ${n}個${e.force===-1?'':' ＋ 向き'} ${alerts.join(' ・ ')}</div>`}
+        ${duelPanel()}
+      </div>
+      ${last&&!result?`<p class="lastmove">${side(last.turn)}　${last.move?.name||''}　<b>${resultLabel(last)}</b></p>`:''}
+      <details id="history"${historyOpen?' open':''}><summary>バトルのきろく　${rounds.length}手</summary>
+      ${rounds.slice().reverse().map(r=>`<div class="event"><b>${r.number}手目　${side(r.turn)}　${r.move?.name||'おやすみ'}　${resultLabel(r)}</b>
+        ${r.move?faceBar(r.faces,r.pose):''}<small>${briefDuel(r)}</small>　HP ${r.nextHp.join(' / ')}</div>`).join('')||'<p>成功したワザも、しっぱいしたワザも、ここにのこるよ。</p>'}</details>
+      </div>`;
+    $('#history').ontoggle=event=>{if(event.target.isConnected)historyOpen=event.target.open};
   }
   function startPuzzle() {
     notice.textContent='';
@@ -2453,6 +3438,15 @@ function diceMusic(name) {
   }
 
   function help() {
+    if(arena){
+      showSheet('ワザバトルの あそびかた',`<div class="reader">
+        <h3>① ワザを 1つ えらぶ</h3><p>どれにするか まよったら「おまかせ」。数字が大きいほど、エネがそろいやすいよ。決めたら もうかえられないよ。</p>
+        <h3>② ダイスを ふる</h3><p>さきの人は はじめだけ2個、ふつうは3個。黄色は向き。エネがそろうと ワザが出るよ。向きで強くなったり、しっぱいしたりするワザもあるよ。</p>
+        <h3>③ こうたい！</h3><p>まえに決めたワザは、しっぱいしても 1回おやすみ。あいてのHPを0にしたら かち！</p>
+        <p>ふりなおしや チップのとりかえは、画面に出た人がえらんでね。実物入力でも追加の出目は自動です。ロボの姿はこのゲーム用のイラストです。</p></div>`,
+        `<button class="quiet" data-act="sources">資料と確率</button><button class="primary" data-act="close">わかった</button>`);
+      return;
+    }
     if(digital){puzzleHelp();return}
     showSheet('使い方',`<div class="reader"><h3>1　手元の箱をえらぶ</h3><p>実物のプラコロで遊ぶときに使うノートです。対戦にはふたり分のコロとカードを用意してください。</p>
       <h3>2　ダイスを組む</h3><p>「組みかえ」の「ダイス」で、それぞれの面がわかります。凸と凹が本体、丸と四角はチップ。色と文字を見て組み立てよう。</p>
@@ -2465,15 +3459,19 @@ function diceMusic(name) {
   }
   function sources() {
     showSheet('資料・計算のしかた',`<div class="reader">
-      <p>2026年12月31日確認。画面対戦は独自の出目パズル、実物ノートは構成計算と記録用です。各リンクは外部サイトを開きます。</p>
+      <p>2026年12月31日確認。「ワザバトル」は先に1枚を選びます。「出目パズル」「簡易版」は先に振って分ける別の遊びです。実物ノートは構成計算と記録用です。各リンクは外部サイトを開きます。</p>
       <h3>対象</h3><p>スタート11種、たんけん12種、進化セット3系統。段階を含めた名前は29種。通常のワザ240件（配布11件を含む）と進化用6件です。再録は重複して数えません。</p>
-      <p>向きつき対戦はスタート11種88件（配布込み）と、たんけん12種119件の計${puzzle.size}件。進化セットの通常33件と進化用6件は実物ノート専用です。簡易対戦は同じ23種で基本値などを使える200件。2つの範囲は重なります。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
+      <p>ワザバトルと出目パズルはスタート11種88件（配布込み）と、たんけん12種119件の計${puzzle.size}件。進化セットの通常33件と進化用6件は実物ノート専用です。簡易対戦は同じ23種で基本値などを使える200件。2つの範囲は重なります。進化セットは実物ノートで使用できます。</p><p>本体は凸・凹が1面ずつ。丸と四角を2面ずつ使います。2人の手持ちは別々です。通常は箱の中から4枚をえらび、たんけんはA、Bまたは両方と本体用のセットを使います。進化はそのセットだけのカードで組みます。</p>
       <h3>確率とおすすめ</h3><p>エネコロの各面は独立・等確率。2個は36通り、3個は216通りです。同じ絵柄の面も別々に数え、指定色を確保した残りを無色に充てます。「進」は別のサイコロで4/6とします。表示する確率には向きの条件を含みません。</p>
-      <p>画面対戦は3個で出せるワザが多い構成を優先。向きつき対戦と実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
+      <p>画面対戦は3個で出せるワザが多い構成を優先。ワザバトル・出目パズルと実物用は通常と先攻初回を8対2で評価。エネの確率、基本値、一部の回復・軽減・反動から候補を比較します。全構成の最適解やコロ研と同じ構成は保証しません。確率は勝率や最終的な成功率ではありません。</p>
       <p>実物ノートの提案では前の番の失敗も使用済みと仮定。相手の弱点と残りHPなどを加味します。条件付きの失敗、反射、連続、向き、強制変更などの判定は扱いません。効果や出目を記録してもHPは手動です。チップやダイスが途中で変わる場合、事前の確率はそのままでは使えません。</p>
-      <h3>向きつき対戦の仮定</h3>
-      <p><a href="https://koroken.jp/contents/simulation-method/" target="_blank" rel="noreferrer">コロ研の暫定的な計算前提</a>を参考に、立ち、逆立ち、あおむけ、うつぶせ、左向き、右向きを各1/6（左右合計1/3）とします。実測値や公式裁定ではありません。出目を見た後の複数選択、共通の最初の向き、使った全ワザを次の自分の番に休む点は独自です。</p>
-      <p>「ぎゃくじょうスイング」が自分の手札、または「いやがらせベノム」が相手の手札にある番は、振る前に1枚を選んでエネ不足を記録します。その1枚の失敗も次回休み。エレキラッシュの途中のエネ不足も数え、向きの不一致とは区別します。「そそのかす」は前の番の休みを除く1枚だけを指定します。</p>
+      <h3>図鑑の表示</h3><p>選んだセットの全国番号で<a href="https://pokeapi.co/v2" target="_blank" rel="noreferrer">PokéAPI</a>を参照します。日本語名と番号が合えば英語名も表示。端末内に30日間保存します。対戦の記録は送信しません。オフラインなら手元の名前と番号を使います。本編の能力・ワザ・画像は使いません。</p>
+      <h3>ワザバトル</h3>
+      <p>使うワザを1つ決めてから振ります。エネ不足なら別のワザは選べず、次の自分の番はそのワザが休みます。反射には直前に選ばれた1枚の基本値を使います。CPUは出目を知る前に、エネの確率と向きごとの見込みで選びます。</p>
+      <p>6面を等確率で別々に抽選し、最後にその面が上になるようにトレイに投げます。軌道・衝突と抽選は独立しています。黄色は向き。追加攻撃も自動で別に抽選し、記録に残します。ロボはセットの色分けのための独自の絵です。</p>
+      <h3>向きのある2モードでの仮定</h3>
+      <p><a href="https://koroken.jp/contents/simulation-method/" target="_blank" rel="noreferrer">コロ研の暫定的な計算前提</a>を参考に、立ち、逆立ち、あおむけ、うつぶせ、左向き、右向きを各1/6（左右合計1/3）とします。実測値や公式裁定ではありません。出目を見た後の複数選択、共通の最初の向き、使った全ワザの休みは「出目パズル」だけです。</p>
+      <p>出目パズルに限り「ぎゃくじょうスイング」が自分の手札、または「いやがらせベノム」が相手の手札にある番は、振る前に1枚を選んでエネ不足を記録します。その1枚の失敗も次回休み。エレキラッシュの途中のエネ不足も数え、向きの不一致とは区別します。「そそのかす」は前の番の休みを除く1枚だけを指定します。</p>
       <p>反射の対象は直前に相手が最後に選んだ1枚。おまかせとCPUは選んだ中で画面順の最後です。対象がなければ使えません。印刷上の基本値だけを写し、向きで倍にしてから弱点・防御を計算します。反射自体の基本値は0です。</p>
       <p>基本値が正の攻撃に弱点＋20（エレキラッシュを除く）。向きの加算・弱点の後に軽減し、一定以下なら防ぐ効果を判定。軽減は重ねて次の相手の番まで。パズルでは各ワザと連続の各攻撃に適用します。ダメージ以外の効果は残ります。</p>
       <p>ダイスの増減は合算し、手持ち3個を順に使い直します。出目は1投ごとに別。最初は割り当てた分で判定し、エレキラッシュの続きはその番の個数を丸ごと振ります。相手からの振り直しは最初の攻撃だけ。向きの禁止、相手の指定、自分の固定の順に優先。固定時は振り直せません。眠りの失敗は各攻撃の最初の向きで見ます。へんげぎりは1個の丸・四角だけ。交換後も両者から見え、再戦で戻ります。</p>
@@ -2483,7 +3481,7 @@ function diceMusic(name) {
       <p>配布・進化・連続や反射を含む複雑な処理、資料で数値や向きが分かれる「つじぎり」「だましうち」などは試算対象外です。実物ノートは記入式です。</p>
       <h3>資料による違い</h3>
       <p>表記や数値に差があるため、スタート09の本体は凸が鋼・水・雷、凹が闘・空・超、エアカッターは空1と無3、チャージばさみは草2、ぜったいれいどは水4、つじぎりは基本30で計算しました。個別カードの原本とは全件照合できていません。</p>
-      <p>向きつき対戦ではコロ研の暫定解釈を採用。ふわふわひこうは捨てた横向きや複数回中の横向きも対象。ジュエルフラッシュは全投擲後に最大2個を指定。パワフルスチールは先攻初回でも追加あり。3点は同サイトが紹介するFAQの扱いと異なります。</p>
+      <p>ワザバトルと出目パズルではコロ研の暫定解釈を採用。ふわふわひこうは捨てた横向きや複数回中の横向きも対象。ジュエルフラッシュは全投擲後に最大2個を指定。パワフルスチールは先攻初回でも追加あり。3点は同サイトが紹介するFAQの扱いと異なります。</p>
       <p>メモリースキップは超2。だましうちの追加は逆立ち・うつぶせ。たんけん01の炎の組では、向きつきのウイングラッシュは基本10、そらをとぶは20。実物ノートと簡易対戦の資料値はそれぞれ20、30です。</p>
       <h3>照合した資料</h3><ul>
         <li><a href="https://www.bandaispirits.co.jp/press/2026/260304.php" target="_blank" rel="noreferrer">BANDAI SPIRITS 発表</a> ・ <a href="https://www.bandaispirits.co.jp/products/search/detail.php?grp_id=5325&amp;prd_id=4573102739483000" target="_blank" rel="noreferrer">商品例</a></li>
@@ -2513,7 +3511,7 @@ function diceMusic(name) {
     const el=e.target,v=el.value,i=+el.dataset.key;
     switch(el.dataset.input) {
       case 'aim': game=puzzle.aim(game,Number(v));playView();break;
-      case 'changechip': chipEdit.row[i]=v;playView();break;
+      case 'changechip': chipEdit.row[i]=v;if(arena)duelView();else playView();break;
       case 'byHand': byHand=el.checked;break;
       case 'bgm': case 'effects': sound.adjust(el);break;
       case 'mathmove': desk.index=+v;desk.values=[];viewDesk();break;
@@ -2535,13 +3533,14 @@ function diceMusic(name) {
     if(!el||el.disabled) return;
     const {act,key:v}=el.dataset, i=Number(v);
     const plan=edit?.p, c=plan?.cfg;
+    if(act.startsWith('duel')){duelAction(act,v);return}
     if(act.startsWith('play')){gameAction(act,v);return}
     switch(act) {
       case 'page':
-        if(v!==(directional?'direction':digital?'digital':'physical')) {
+        if(v!==currentPage()) {
           const go=()=>{
             const before=directional;
-            digital=v!=='physical';directional=v==='direction';
+            arena=v==='duel';digital=v!=='physical';directional=arena||v==='direction';
             if(before!==directional) {
               otherPlans[before]=plans;
               plans=otherPlans[directional]||plans.map(p=>recommend(p.cfg));
@@ -2604,7 +3603,8 @@ function diceMusic(name) {
       case 'save':
         if(valid(plan)){plans[edit.i]=plan;sheet.close();setup();say('組み合わせを設定しました')}
         break;
-      case 'start': if(digital)startPuzzle();else startBook();break;
+      case 'teamsheet': teamSheet();break;
+      case 'start': if(arena)startDuel();else if(digital)startPuzzle();else startBook();break;
       case 'exit': leave(()=>{setup();window.scrollTo(0,0)});break;
       case 'rematch': leave(startBook);break;
       case 'confirm': sheet.close();temporary();break;

@@ -52,7 +52,10 @@ test('ホーム・分類・検索対象・単体リンク',()=>{
     assert.ok(index.includes(`href="${g.file}"`));
     assert.ok((index + read('assets/illustrations.svg')).includes(`id="${g.art}"`));
   }
-  assert.doesNotMatch(html,/<(?:script|audio|img|iframe|video)\b[^>]*src=|fetch\(|XMLHttpRequest|WebSocket|https?:\/\/pokeapi/i);
+  assert.doesNotMatch(html,/<(?:script|audio|img|iframe|video)\b[^>]*src=|XMLHttpRequest|WebSocket|sprites\.other/i);
+  assert.equal(html.match(/\bfetch\(/g).length,1);
+  assert.ok(html.includes("fetch('https://pokeapi.co/api/v2/pokemon-species/'"));
+  assert.ok(html.includes("credentials:'omit',referrerPolicy:'no-referrer'"));
 });
 test('商品の数、個数、手持ち、カード種別、向きと無関係な数値の範囲',()=>{
   assert.deepEqual([bases.length,boxes.length,evo.length],[11,12,3]);
@@ -839,4 +842,195 @@ test('全207枚を含む手持ちで特殊効果を含む対戦を両先攻で�
   }
   assert.equal(played,414);assert.equal(limits,0);
   console.log('追加対戦',played,'試合',turns,'手','時間・連続上限',limits);
+});
+
+const {duel}=api;
+function declared(id,name,pose,other='S05',edit=s=>s) {
+  const p=withCard(id,name);
+  let s=duel.start([p,typeof other==='string'?byId(other):other],0);
+  s=edit({...s,number:3,ids:[0,1,2]});
+  let f;
+  const cast=duel.declare(s,0);
+  eachFace(p.dice,row=>{if(!f&&pay(cast.hands[0][0].cost,row))f=row});
+  return duel.roll(cast,f,sequence(),pose);
+}
+test('ワザバトル全207件。先に1枚を固定し、全6方向で成立・不発・交代・休みを独立検査',()=>{
+  let total=0,failed=0,validMoves=0;
+  const rand=rng(138132);
+  for(const k of [...bases,...boxes]) {
+    const cfg=api.directionSetting(k.id);
+    if(k.promo)cfg.promo=true;
+    for(const m of shelves(cfg)[0]) {
+      const p=withCard(k.id,m.name),b=byId('S03');
+      let s=duel.start([p,b],0);
+      assert.equal(s.called,-1);assert.equal(s.faces,null);
+      assert.throws(()=>duel.roll(s));assert.throws(()=>duel.finish(s));assert.throws(()=>duel.skip(s));
+      if(m.name==='リフレクション')assert.throws(()=>duel.declare(s,0));
+      s={...s,number:3,ids:[0,1,2],last:[null,s.hands[1][0]]};
+      const pre=duel.forecast(s,0);
+      assert.equal(pre.chance.hit,count(m.cost,p.dice));
+      const locked=duel.declare(s,0);
+      assert.equal(locked.called,0);assert.equal(duel.choice(locked),null);
+      assert.throws(()=>duel.declare(locked,1));assert.throws(()=>duel.finish(locked));
+      let good,bad;
+      eachFace(p.dice,row=>{
+        if(pay(m.cost,row))good??=row;
+        else bad??=row;
+      });
+      assert.ok(good,k.id+m.name);validMoves++;
+      for(let pose=0;pose<6;pose++){
+        const roll=duel.roll(locked,good,sequence(),pose);
+        assert.throws(()=>duel.declare(roll,1));assert.throws(()=>duel.roll(roll));
+        assert.throws(()=>puzzle.settle(roll,2));
+        assert.equal(duel.preview(roll).ok,true);
+        assert.deepEqual([...puzzle.allocations(roll).keys()],[0,1]);
+        const win=duel.finish(roll,rand);
+        assert.equal(win.line.move,m);
+        assert.equal(win.line.selected.length,1);
+        assert.equal(win.line.success,!(["そらをとぶ","もえつきる"].includes(m.name)&&[1,2,3].includes(pose)));
+        assert.equal(win.state.rest[0],1);assert.equal(win.state.turn,1);
+        assert.equal(win.state.hp[1],Math.max(0,120-win.line.damage));
+        assert.ok(win.state.hp.every(x=>x>=0&&x<=120));total++;
+        if(!bad)continue;
+        const miss=duel.roll(locked,bad,sequence(),pose);
+        assert.equal(duel.preview(miss).ok,false);
+        const lose=duel.finish(miss,sequence());
+        assert.equal(lose.line.move,m);assert.equal(lose.line.success,false);
+        assert.equal(lose.line.damage,0);assert.equal(lose.state.miss[0],true);
+        assert.equal(lose.state.rest[0],1);assert.equal(lose.state.last[0],m);
+        assert.deepEqual(lose.state.hp,[120,120]);assert.equal(lose.state.turn,1);
+        assert.deepEqual(lose.state.delta,[0,0]);failed++;
+      }
+    }
+  }
+  console.log('先に宣言',validMoves,'枚・成立判定',total,'・エネ不足',failed);
+  assert.equal(total,1242);assert.equal(validMoves,207);assert.ok(failed>1180);
+});
+test('宣言後の連続、上限、強制振り直し、前のエネ不足、ワザ指定、反射、交換と再戦',()=>{
+  const s=declared('S04','エレキラッシュ',0,'S03');
+  const rush=duel.finish(s,sequence(4,4,4,0,0,0,1,1));
+  assert.equal(rush.line.damage,40);assert.equal(rush.state.miss[0],true);
+  assert.equal(duel.finish({...s,hp:[120,20]},sequence()).state.done,0);
+  const high=declared('T01d','サンダーチェイン',0);
+  high.effects[0].immune=true;
+  assert.equal(duel.finish(high,()=>0).state.done,'chain');
+  assert.equal(duel.finish(declared('T01d','ボルトラッシュ',1),sequence(4,0)).line.raw,70);
+  const a=withCard('S04','かじる'),r=declared('T02c','ジュエルフラッシュ',0,a);
+  const h=duel.finish(r).state;
+  const held=duel.declare(h,0);
+  const rolled=duel.roll(held,a.dice.map(d=>d[4]),sequence(),1,true);
+  assert.equal(rolled.pending,2);assert.throws(()=>duel.finish(rolled));
+  const next=puzzle.redirect(rolled,[0,1],sequence(1,3));
+  assert.equal(next.called,0);assert.throws(()=>duel.declare(next,1));
+  assert.equal(duel.finish(next).line.move.name,'かじる');
+  const b=withCard('T01f','いやがらせベノム');
+  let t=duel.start([withCard('T01a','ハサミギロチン'),b],0);
+  t=duel.finish(duel.roll(duel.declare(t,0),null,()=>.75)).state;
+  assert.equal(t.miss[0],true);assert.equal(t.rest[0],1);
+  const v=duel.finish(duel.roll(duel.declare(t,0),b.dice.map(d=>d[4]),sequence(),0));
+  assert.equal(v.line.raw,70);assert.equal(duel.accepts(v.state,0),false);
+  const mirror=withCard('S06','リフレクション');
+  const forced=duel.finish(declared('T02c','そそのかす',0,mirror),sequence(),0);
+  assert.equal(forced.state.called,0);assert.throws(()=>duel.declare(forced.state,1));
+  const hit=duel.finish(duel.roll(forced.state,mirror.dice.map(d=>d[4]),sequence(),0));
+  assert.equal(hit.line.damage,60);assert.equal(hit.state.called,-1);
+  const g=declared('T02a','へんげぎり',0),change={id:0,row:g.dice[0][0].slice()};
+  const f=puzzle.chipOptions(g,change,2).find(f=>f!==change.row[2]);
+  change.row[2]=f;
+  const changed=duel.finish(g,sequence(),null,change);
+  assert.equal(changed.state.dice[0][0][2],f);
+  assert.notEqual(duel.start([withCard('T02a','へんげぎり'),a],0).dice[0][0][2],f);
+  const immune=duel.finish(declared('S10','そらをとぶ',0));
+  assert.equal(immune.state.effects[1].immune,true);
+  const plus=duel.finish(declared('S02','ヒートアップ',0));
+  assert.equal(plus.state.delta[0],2);
+  const out=duel.skip({...plus.state,rest:[1,15]});
+  assert.equal(out.state.ids.length,5);assert.equal(out.state.rest[1],0);
+});
+test('ワザバトルのCPUが出目を得る前に選択。全23セット総当たりと、全207件を含む組の両先攻',()=>{
+  const samples=[];
+  for(const k of [...bases,...boxes]) {
+    const cfg=api.directionSetting(k.id);if(k.promo)cfg.promo=true;
+    for(const m of shelves(cfg)[0])samples.push(withCard(k.id,m.name));
+  }
+  const random=rng(2304207);
+  let count=0,turns=0,max=0,cap=0,failed=0,won=0;
+  function match(a,b,first) {
+    let s=duel.start([a,b],first);
+    assert.equal(s.ids.length,2);assert.equal(s.turn,first);
+    while(s.done===null) {
+      const p=s.turn;
+      assert.ok(s.number<=120);
+      assert.equal(s.faces,null);assert.equal(s.pose,null);
+      if(s.called===-1){
+        const pick=duel.choice(s);
+        if(!pick){s=duel.skip(s).state;continue}
+        assert.deepEqual(pick,duel.choice(s));
+        assert.equal((s.rest[p]|s.effects[p].lock)&(1<<pick.i),0);
+        s=duel.declare(s,pick.i);
+      }
+      const before=s.called;
+      let r=duel.roll(s,null,random);
+      if(duel.preview(r).ok)while(puzzle.wantsRetry(r))r=puzzle.retryPose(r,random);
+      const outcome=duel.finish(r,random);
+      assert.equal(outcome.line.move,s.hands[p][before]);
+      assert.equal(outcome.state.rest[p],1<<before);
+      assert.equal(outcome.line.selected.length,Number(pay(outcome.line.move.cost,r.faces)));
+      assert.equal(outcome.state.turn,1-p);
+      if(!outcome.line.success)failed++;
+      s=outcome.state;turns++;
+    }
+    max=Math.max(max,s.number-1);
+    if(typeof s.done==='number')won++;else if(['limit','chain'].includes(s.done))cap++;
+    count++;
+  }
+  for(const a of oriented)for(const b of oriented)for(const i of [0,1])match(a,b,i);
+  for(const [j,a] of samples.entries())for(const i of [0,1])match(a,samples[(j+29)%207],i);
+  assert.equal(count,1472);assert.ok(failed>0);
+  console.log('ワザバトル',count,'試合',turns,'手 失敗',failed,'最長',max,'決着',won,'上限',cap);
+});
+
+test('ダイスの放物運動、壁・接触、出目の抽選と上面、停止、再抽選されないダイスの固定',()=>{
+  const visual=rng(992111),roll=rng(4821);
+  let spins=0,contacts=0,draws=0;
+  const die=byId('S04');
+  for(const [w,h] of [[288,142],[354,176],[396,180],[930,220]])for(const n of [1,2,3,4,6,8]){
+    const positions=new Set();
+    for(let j=0;j<50;j++){
+      const labels=Array.from({length:n},()=>Math.floor(roll()*6));
+      const sim=api.toss(w,h,labels,visual),r=sim.unit;
+      const start=sim.bodies.map(b=>[b.x,b.y]);
+      sim.advance(180);
+      assert.ok(sim.bodies.some((b,i)=>Math.hypot(b.x-start[i][0],b.y-start[i][1])>r*.8));
+      assert.ok(sim.bodies.some(b=>b.z>0));
+      sim.advance(750);
+      assert.ok(sim.bodies.every(b=>b.bounces>0));
+      assert.ok(sim.advance(sim.duration));
+      for(const [i,b] of sim.bodies.entries()){
+        assert.ok(b.x>=r&&b.x<=w-r&&b.y>=r&&b.y<=h-r);
+        assert.equal(b.z+Math.abs(b.vx)+Math.abs(b.vy)+Math.abs(b.vz),0);
+        assert.equal(api.cubeFaces(b).sort((a,b)=>b.surface-a.surface)[0].index,labels[i]);
+        for(const c of sim.bodies.slice(i+1))assert.ok(Math.hypot(b.x-c.x,b.y-c.y)>=2.43*r);
+        contacts+=b.contacts;draws++;
+      }
+      positions.add(sim.bodies.map(b=>Math.round(b.x)+','+Math.round(b.y)).join('|'));
+      const settled=JSON.stringify(sim.bodies);sim.advance(9999);assert.equal(settled,JSON.stringify(sim.bodies));
+      const retry=api.toss(w,h,labels,visual,sim.bodies,[0]);retry.advance(2000);
+      assert.deepEqual(retry.bodies.slice(1).map(b=>[b.x,b.y]),sim.bodies.slice(1).map(b=>[b.x,b.y]));spins++;
+    }
+    assert.ok(positions.size>36);
+  }
+  const base=duel.declare(duel.start([die,byId('S03')],0),0);
+  const hist=Array.from({length:3},()=>Array(6).fill(0));
+  for(let i=0;i<60000;i++){
+    const r=duel.roll(base,null,roll);
+    [...r.indices,r.pose].forEach((j,k)=>hist[k][j]++);
+    assert.ok(r.faces.every((f,j)=>f===r.dice[0][r.ids[j]][r.indices[j]]));
+  }
+  assert.ok(hist.every(row=>row.every(n=>n>9500&&n<10500)));
+  for(let i=0;i<6;i++)for(let j=0;j<6;j++)for(let k=0;k<6;k++){
+    const r=duel.roll(base,null,sequence(i,j,k));
+    assert.deepEqual([...r.indices,r.pose],[i,j,k]);
+  }
+  console.log('軌道検証',spins,'回',draws,'個 接触',contacts,'抽選の各面の最少・最多',Math.min(...hist.flat()),Math.max(...hist.flat()));
 });
